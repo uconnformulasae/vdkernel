@@ -1,0 +1,147 @@
+#include "config.hpp"
+#include "tomlpp/toml.hpp"
+#include <numbers>
+
+namespace {
+
+// Reads [section].key as a float. Accepts both TOML integers and floats
+// (e.g. `total_mass = 305` and `cg_height = 0.2794`).
+// Missing or non-numeric keys throw, so a typo in the TOML never silently
+// falls back to the compiled-in default.
+void read(const toml::table& root, std::string_view section, std::string_view key, float& out) {
+    const toml::node_view node = root[section][key];
+    if (!node)
+        throw std::runtime_error(
+            "vehicle config: missing key [" +
+            std::string(section) + "]." + std::string(key)
+        );
+
+    std::optional<double> v = node.value<double>();  // int -> double is allowed
+    if (!v)
+        throw std::runtime_error(
+    "vehicle config: [" + 
+            std::string(section) + "]." + 
+            std::string(key) + " is not a number"
+        );
+
+    out = static_cast<float>(*v);
+}
+
+} // namespace
+
+// Fields in config.hpp that are computed from others. Their default member
+// initializers only run at construction, so they must be recomputed after
+// the primary values are overwritten from the TOML.
+void recompute_derived(Vehicle& v)
+{
+    auto& s  = v.suspension;
+    auto& pt = v.powertrain;
+    auto& a  = v.aero;
+
+    s.weight_distribution_rear        = 1.0f - s.weight_distribution_front;
+    s.weight_transfer_lagged_fraction = 1.0f - s.weight_transfer_instant_fraction;
+
+    a.downforce_distribution_rear = 1.0f - a.downforce_distribution_front;
+
+    pt.rotor_inertia_wheelside = pt.rotor_inertia * pt.gear_ratio * pt.gear_ratio;
+    pt.driveline_angular_freq  = 2.0f * std::numbers::pi_v<float> * pt.driveline_freq_locked;
+    pt.shaft_stiffness = pt.rotor_inertia_wheelside * pt.driveline_angular_freq * pt.driveline_angular_freq;
+    pt.shaft_damping = 2.0f * pt.driveline_zeta_locked * pt.driveline_angular_freq * pt.rotor_inertia_wheelside;
+}
+
+Vehicle load_vehicle(std::string_view path)
+{
+    toml::table root;
+    try {
+        root = toml::parse_file(path);
+    } catch (const toml::parse_error& e) {
+        throw std::runtime_error(std::format("vehicle config: failed to parse '{}': {}", path, e.description()));
+    }
+
+    Vehicle v;  // starts from compiled-in defaults
+
+    // Field names match the TOML keys exactly, so stringize them.
+#define LOAD(section, group, field) read(root, section, #field, v.group.field)
+
+    // [suspension]
+    LOAD("suspension", suspension, total_mass);
+    LOAD("suspension", suspension, cg_height);
+    LOAD("suspension", suspension, rolling_resistance);
+    LOAD("suspension", suspension, frame_wheelbase);
+    LOAD("suspension", suspension, weight_distribution_front);
+    LOAD("suspension", suspension, gravity_acceleration);
+    LOAD("suspension", suspension, weight_transfer_tau);
+    LOAD("suspension", suspension, weight_transfer_instant_fraction);
+
+    // [powertrain]
+    LOAD("powertrain", powertrain, gear_ratio);
+    LOAD("powertrain", powertrain, rotor_inertia);
+    LOAD("powertrain", powertrain, wheel_inertia);
+    LOAD("powertrain", powertrain, wheel_radius);
+    LOAD("powertrain", powertrain, motor_kt);
+    LOAD("powertrain", powertrain, motor_ld);
+    LOAD("powertrain", powertrain, motor_lq);
+    LOAD("powertrain", powertrain, motor_phase_resistance);
+    LOAD("powertrain", powertrain, shaft_torque_scale);
+    LOAD("powertrain", powertrain, driveline_drag);
+    LOAD("powertrain", powertrain, nominal_power_ratio);
+    LOAD("powertrain", powertrain, gearbox_efficiency);
+    LOAD("powertrain", powertrain, motor_torque_limit);
+    LOAD("powertrain", powertrain, motor_speed_limit);
+    LOAD("powertrain", powertrain, motor_overspeed_limit);
+    LOAD("powertrain", powertrain, inverter_torque_tau);
+    LOAD("powertrain", powertrain, inverter_request_deadtime);
+    LOAD("powertrain", powertrain, torque_rate_limit);
+    LOAD("powertrain", powertrain, inverter_receive_period);
+    LOAD("powertrain", powertrain, inverter_transmit_period);
+    LOAD("powertrain", powertrain, iq_limit);
+    LOAD("powertrain", powertrain, id_limit);
+    LOAD("powertrain", powertrain, pole_pairs);
+    LOAD("powertrain", powertrain, bms_disch_lim);
+    LOAD("powertrain", powertrain, voltage_utilization);
+    LOAD("powertrain", powertrain, initial_battery_voltage);
+    LOAD("powertrain", powertrain, series_resistance);
+    LOAD("powertrain", powertrain, nominal_soc);
+    LOAD("powertrain", powertrain, power_limit);
+    LOAD("powertrain", powertrain, driveline_freq_locked);
+    LOAD("powertrain", powertrain, driveline_zeta_locked);
+
+    // [tires]
+    LOAD("tires", tires, tire_mu_peak);
+    LOAD("tires", tires, tire_kappa_peak);
+    LOAD("tires", tires, tire_falloff_tail);
+    LOAD("tires", tires, tire_load_sens);
+    LOAD("tires", tires, tire_relaxation_length);
+    LOAD("tires", tires, tire_nominal_Fz);
+    LOAD("tires", tires, tire_curvature_coefficient);
+
+    // [aero]
+    LOAD("aero", aero, downforce_distribution_front);
+    LOAD("aero", aero, drag_coefficient);
+    LOAD("aero", aero, downforce_coefficient);
+    LOAD("aero", aero, air_density);
+    LOAD("aero", aero, frontal_area);
+
+    // [sensors]
+    LOAD("sensors", sensors, encoder_ppr);
+    LOAD("sensors", sensors, resolver_rpm_resolution);
+    LOAD("sensors", sensors, resolver_filter_tau);
+    LOAD("sensors", sensors, accel_bias_mean);
+    LOAD("sensors", sensors, accel_bias_stddev);
+    LOAD("sensors", sensors, accel_reading_stddev);
+    LOAD("sensors", sensors, accel_overread_mean);
+    LOAD("sensors", sensors, accel_overread_stddev);
+    LOAD("sensors", sensors, controller_period);
+
+    // [controller]
+    LOAD("controller", controller, pi_kp);
+    LOAD("controller", controller, pi_ki);
+    LOAD("controller", controller, pi_fade_slope);
+    LOAD("controller", controller, pi_enable_speed);
+    LOAD("controller", controller, ff_ramp_rate);
+    LOAD("controller", controller, ff_settle_tau);
+    LOAD("controller", controller, ff_nominal_mu);
+
+    recompute_derived(v);
+    return v;
+}

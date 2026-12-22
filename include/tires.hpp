@@ -1,0 +1,28 @@
+#pragma once
+#include <cassert>
+#include "config.hpp"
+#include "flat.hpp"
+
+struct TireRelaxation {
+    template <Kind K>
+    struct Vars {
+        float longitudinal_deflection;
+    };
+
+    using State = Vars<Kind::State>;
+    using Derivative = Vars<Kind::Derivative>;
+    static_assert(flat_size<State> > 0);
+
+    float kappa(const Vehicle& veh, const State& x) const;
+    Derivative derivatives(const Vehicle& veh, float v_body, float omega_rear, const State& x) const;
+};
+
+struct TireModel {
+    Pacejka pacejka;
+
+    float Fx_axle(const Vehicle& veh, float Fz_axle, float kappa) const;
+};
+
+
+
+Pacejka compute_pacejka(const Vehicle& veh);
