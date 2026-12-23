@@ -17,7 +17,7 @@ struct WheelEncoder {
 struct MotorResolver {
     float omega_motor_hat = 0;
     float omega_motor_prev = 0;
-
+    
     bool initialized = false;
 
     float a;
@@ -27,6 +27,15 @@ struct MotorResolver {
     MotorResolver(const Vehicle& veh);
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float omega_rear_est(const Vehicle& veh, double omega_resolver);
+};
+
+struct AngleDifferentiator {
+    float omega_motor_prev = 0;
+
+    AngleDifferentiator(const Vehicle& veh);
+    
+    // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
+    float omega_rear_est(const Vehicle& veh, double theta_resolver);
 };
 
 struct SensorProcessing {

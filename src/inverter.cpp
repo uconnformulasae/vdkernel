@@ -53,11 +53,13 @@ float TorqueLimits::pack_voltage(const Vehicle& veh, float motor_torque, float o
     float V0 = pt.initial_battery_voltage;
     float pack_power = motor_torque * omega_motor / pt.nominal_power_ratio;
 
-    // negative discriminant means more power than the pack can deliver, hold at the V0/2 max power point
+    // negative discriminant means more power than the pack can deliver
+    // so we hold at the V0/2 max power point
     float disc = V0*V0 - 4*pt.series_resistance*pack_power;
     return 0.5f * (V0 + std::sqrt(std::max(disc, 0.0f)));
 }
 
+// TODO_ME: understand this
 // largest torque the inverter can make at this speed with the d-axis current at its limit
 // NOTE: motor_torque must be the lagged torque state, not the torque being limited.
 // iterating torque -> sag -> limit algebraically diverges above ~5000 RPM
@@ -98,38 +100,45 @@ InverterProcessing::InverterProcessing(
     double step_size
 ) :
     receive_rate(veh.powertrain.inverter_receive_period, step_size, 0),
-    transmit_rate(veh.powertrain.inverter_transmit_period, step_size, 0),
+    speed_zoh(veh.powertrain.inverter_transmit_period, step_size, 0),
+    angle_zoh(veh.powertrain.inverter_transmit_period, step_size, 0),
     inverter_slew(veh.powertrain.torque_rate_limit, -veh.powertrain.torque_rate_limit, 0),
     actuation_deadtime(veh.powertrain.inverter_request_deadtime, 0, step_size),
-    actuation_lag(veh.powertrain.inverter_torque_tau),
-    resolver_lag(veh.sensors.resolver_filter_tau) {
+    torque_actuation_lag(veh.powertrain.inverter_torque_tau),
+    resolver_speed_lag(veh.sensors.resolver_filter_tau) {
 }
 
 // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-float InverterProcessing::torque_inverter(float torque_command, float t) {
-    float torque_after_zoh = receive_rate.zoh(torque_command);
+float InverterProcessing::torque_inverter(float torque_command, float t, int step) {
+    float torque_after_zoh = receive_rate.zoh(torque_command, step);
     float torque_after_slew = inverter_slew.slew(torque_after_zoh, t);
     float torque_after_deadtime = actuation_deadtime.update(torque_after_slew);
     return torque_after_deadtime;
 }
 
+float InverterProcessing::motor_torque(const State& x) const {
+    return x.actuation_torque.output;
+}
+
 // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-float InverterProcessing::resolver_readout(float omega_motor, float t) {
-    float readout_after_zoh = transmit_rate.zoh(omega_motor);
+float InverterProcessing::resolver_speed(const State& x, int step) {
+    float omega_motor = x.resolver_speed.output;
+    float readout_after_zoh = speed_zoh.zoh(omega_motor, step);
     return readout_after_zoh;
 }
 
-float InverterProcessing::motor_torque(const State& x) const {
-    return x.actuation_lag.output;
+// NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
+float InverterProcessing::resolver_angle(const State& x, int step) {
+    constexpr double two_pi = 2.0 * std::numbers::pi;
+    const float angle = x.resolver_angle;
+
+    return angle_zoh.zoh(angle - two_pi * std::floor(angle / two_pi), step);
 }
 
-float InverterProcessing::resolver_speed(const State& x) const {
-    return x.resolver_lag.output;
-}
-
-InverterProcessing::Derivative InverterProcessing::derivatives(float torque_inverter, float omega_motor, const State& x) const {
+InverterProcessing::Derivative InverterProcessing::derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const {
     return {
-        .actuation_lag = actuation_lag.derivatives(torque_inverter, x.actuation_lag),
-        .resolver_lag = resolver_lag.derivatives(omega_motor, x.resolver_lag)
+        .actuation_torque = torque_actuation_lag.derivatives(torque_inverter, x.actuation_torque),
+        .resolver_speed = resolver_speed_lag.derivatives(omega_motor, x.resolver_speed),
+        .resolver_angle = omega_motor * veh.powertrain.pole_pairs
     };
 }

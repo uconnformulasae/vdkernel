@@ -54,7 +54,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     float omega_rear = x.rear_axle.omega_rear;
 
     return {
-        .inverter_processing = inverter_processing.derivatives(torque_inverter, omega_motor, x.inverter_processing),
+        .inverter_processing = inverter_processing.derivatives(veh, torque_inverter, omega_motor, x.inverter_processing),
         .weight_transfer = weight_transfer.derivatives(veh, a_body, x.weight_transfer),
         .tire_relaxation = tire_relaxation.derivatives(veh, v_body, omega_rear, x.tire_relaxation),
         .rear_axle = rear_axle.derivatives(veh, T_shaft, Fx_axle, x.rear_axle),
@@ -62,12 +62,12 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     };
 }
 
-float PlantModel::torque_inverter(const Vehicle& veh, float t, float torque_request, const State& x) {
+float PlantModel::torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x) {
     auto& pt = veh.powertrain;
     float omega_motor = x.rear_axle.omega_motor;
     float T_motor = inverter_processing.motor_torque(x.inverter_processing);
     float torque_command = torque_limits.torque_command(veh, torque_request, omega_motor);
-    float torque_inverter = inverter_processing.torque_inverter(torque_command, t);
+    float torque_inverter = inverter_processing.torque_inverter(torque_command, t, step);
 
     // applied after processing chain since it limits actuation, not requests
     float voltage_limit = torque_limits.voltage_limited_torque(veh, T_motor, omega_motor);

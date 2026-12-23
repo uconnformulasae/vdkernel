@@ -27,13 +27,13 @@ struct DiscreteDelay {
 
 struct ZOH {
     float x_prev;
-    int step_counter;
+    int step_prev;
     int steps_per_period;
 
     ZOH(double period, double step_size, float x_initial);
 
     // NOTE: this is stateful, do not call it in anything RK4's derivative evaluations evaluate
-    float zoh(float x);
+    float zoh(float x, int step);
 };
 
 struct LowpassOrder1 {

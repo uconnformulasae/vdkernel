@@ -62,18 +62,17 @@ ZOH::ZOH(
     float x_initial
 ) : 
     x_prev(x_initial), 
-    step_counter(0), 
+    step_prev(0), 
     steps_per_period(std::max(1, static_cast<int>(std::round(period / step_size)))) {
 
 }
 
-float ZOH::zoh(float x) {
-    if (step_counter >= steps_per_period) {
+float ZOH::zoh(float x, int step) {
+    if (step - step_prev >= steps_per_period) {
         x_prev = x;
-        step_counter = 0;
+        step_prev = step;
     }
-
-    step_counter++;
+    
     return x_prev;
 }
 

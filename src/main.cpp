@@ -35,8 +35,6 @@ State RK4_step(const F& f, const State& x, double t, double h) {
     return unflatten<State>(x_next);
 }
 
-// TODO_ME: non ideal slip control
-
 float compute_feedforward(const Vehicle& veh, double t) {
     auto& ss = veh.suspension;
     auto& pt = veh.powertrain;
@@ -65,8 +63,6 @@ float compute_feedforward(const Vehicle& veh, double t) {
     }
 }
 
-// TODO_ME: fix motor rpm estimator updating every tick
-
 void replay_log(
     const Vehicle& veh, 
     const std::string& input_file, 
@@ -83,7 +79,7 @@ void replay_log(
     constexpr double logger_period = 0.01;
     const int logger_step = std::max(1, static_cast<int>(std::round(logger_period/step_period)));
     const int controller_step = std::max(1, static_cast<int>(std::round(sn.controller_period/step_period)));
-    const int resolever_step = std::max(1, static_cast<int>(std::round(pt.inverter_transmit_period/step_period)));
+    const int resolver_step = std::max(1, static_cast<int>(std::round(pt.inverter_transmit_period/step_period)));
 
     rapidcsv::Document doc(input_file, rapidcsv::LabelParams(0));
 
@@ -106,9 +102,17 @@ void replay_log(
     output << "t,a_body,v_body,x_body,Fx_axle,Fz_Axle,kappa,RPM_true,RPM_log,T_motor,P_electrical\n";
     
     float torque_controller = std::numeric_limits<float>::infinity();
+    
     float omega_motor_est = 0;
+    float omega_front_est = 0;
+
     bool enabled_feedback = false;
+
     float t_enable_feedback = 0;
+    float torque_inverter = 0;
+    float torque_request = 0;
+
+    // TODO_ME: CHANGE ZOH!!!
 
     for(int step = 0; step < steps; step++) {
         float t = step * step_period;
@@ -118,7 +122,7 @@ void replay_log(
             float v = x.vehicle_body.v_body;
             float kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
             float rpm_true = x.rear_axle.omega_motor * 60/(2*std::numbers::pi);
-            float rpm_log = model.inverter_processing.resolver_speed(x.inverter_processing)*60/(2*std::numbers::pi);
+            float rpm_log = model.inverter_processing.resolver_speed(x.inverter_processing, step)*60/(2*std::numbers::pi);
             float T_motor = model.inverter_processing.motor_torque(x.inverter_processing);
 
             float Fz_down = model.aero_effects.Fz_down(veh, v);
@@ -143,34 +147,29 @@ void replay_log(
 
         const size_t row_index = std::floor(t/logger_period);
 
-        float torque_inverter = 0;
+        float omega_resolver = model.inverter_processing.resolver_speed(x.inverter_processing, step);
+        if (step % resolver_step == 0) {
+            omega_motor_est = model.sensor_processing.motor_resolver.omega_rear_est(veh, omega_resolver);
+        }
 
-        if (drive_from_torque) {
-            float iq = doc.GetCell<float>("Iq_Feedback (A)", row_index);
-            torque_inverter = iq * veh.powertrain.motor_kt;
-        } else {
-            // TODO_ME: move this to ZOH loop, handle pack voltage reading delay/noise
-            float tps = doc.GetCell<float>("Throttle_Pos (%)", row_index) / 100.0f;
-            float omega_filtered = model.inverter_processing.resolver_speed(x.inverter_processing);
-            float omega_resolver = model.inverter_processing.resolver_readout(omega_filtered, t);
-            float pack_voltage = model.torque_limits.pack_voltage(veh, model.inverter_processing.motor_torque(x.inverter_processing), x.rear_axle.omega_motor);
-            
-            float torque_request = model.torque_limits.calculate_torque(veh, tps, omega_resolver, pack_voltage, corrected_current_limiter);
-            
-            float omega_rear = x.rear_axle.omega_rear;
-            float v_front = x.vehicle_body.v_body;
+        // TODO_ME: add tooth spacing error for encoder
+        omega_front_est = model.sensor_processing.front_encoders.omega_front_est(veh, x.vehicle_body.x_body/pt.wheel_radius, t);
 
-            if (enable_launch_control) {
-                if (step % resolever_step == 0) {
-                    omega_motor_est = model.sensor_processing.motor_resolver.omega_rear_est(veh, omega_resolver);
-                }
+        if(step % controller_step == 0) {
+            if (drive_from_torque) {
+                float iq = doc.GetCell<float>("Iq_Feedback (A)", row_index);
+                torque_inverter = iq * veh.powertrain.motor_kt;
+            } else {
+                // TODO_ME: handle pack voltage reading delay/noise
+                float tps = doc.GetCell<float>("Throttle_Pos (%)", row_index) / 100.0f;
+                float pack_voltage = model.torque_limits.pack_voltage(veh, model.inverter_processing.motor_torque(x.inverter_processing), x.rear_axle.omega_motor);
                 
-                float omega_front_est = model.sensor_processing.front_encoders.omega_front_est(veh, x.vehicle_body.x_body/pt.wheel_radius, t);
+                torque_request = model.torque_limits.calculate_torque(veh, tps, omega_resolver, pack_voltage, corrected_current_limiter); 
                 
-                if(step % controller_step == 0) {
-                    // TODO_ME: allow mismatch between lead compensator assumed tau and true tau on resolver speed
-                    // TODO_ME: add tooth spacing error for encoder
+                float omega_rear = x.rear_axle.omega_rear;
+                float v_front = x.vehicle_body.v_body;
 
+                if (enable_launch_control) {
                     float v_rear_est = omega_motor_est / pt.gear_ratio * pt.wheel_radius;
                     float v_front_est = omega_front_est * pt.wheel_radius;
 
@@ -181,7 +180,7 @@ void replay_log(
 
                     if (enabled_feedback) {
                         float feedback_fade = std::clamp(ct.pi_fade_slope * (t - t_enable_feedback), 0.0f, 1.0f);
-                        
+
                         // TODO_ME: minimum slip speed target 0.4m/s is a hack, it should be replaced with a proper
                         // handling of period measurement lag
 
@@ -193,14 +192,13 @@ void replay_log(
                                 t
                         );
                     } else {
-                        torque_controller = 
-                            compute_feedforward(veh, t);
+                        torque_controller = compute_feedforward(veh, t);
                     }
                 }
             }
-
-            torque_inverter = model.torque_inverter(veh, t, std::min(torque_request, torque_controller), x);
         }
+
+        torque_inverter = model.torque_inverter(veh, t, step, std::min(torque_request, torque_controller), x);
 
         x = RK4_step([&veh, &model, &dx, torque_inverter, drive_from_torque](float _, const PlantModel::State& x) {
             dx = model.derivatives(veh, torque_inverter, x, drive_from_torque);

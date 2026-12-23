@@ -13,18 +13,21 @@ struct TorqueLimits {
 struct InverterProcessing {
     // discrete components
     ZOH receive_rate;
-    ZOH transmit_rate;
+    ZOH speed_zoh;
+    ZOH angle_zoh;
+    
     RateLimiter inverter_slew;
     DiscreteDelay actuation_deadtime;
 
     // sub ODEs
-    LowpassOrder1 actuation_lag;
-    LowpassOrder1 resolver_lag;
+    LowpassOrder1 torque_actuation_lag;
+    LowpassOrder1 resolver_speed_lag;
 
     template <Kind K>
     struct Vars {
-        LowpassOrder1::Vars<K> actuation_lag;
-        LowpassOrder1::Vars<K> resolver_lag;
+        LowpassOrder1::Vars<K> actuation_torque;
+        LowpassOrder1::Vars<K> resolver_speed;
+        float resolver_angle;
     };
 
     using State = Vars<Kind::State>;
@@ -34,12 +37,13 @@ struct InverterProcessing {
     InverterProcessing(const Vehicle& veh, double step_size);
     
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-    float torque_inverter(float torque_command, float t);
+    float torque_inverter(float torque_command, float t, int step);
+    float motor_torque(const State& x) const;
 
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-    float resolver_readout(float omega_motor, float t);
+    float resolver_speed(const State& x, int step);
 
-    float motor_torque(const State& x) const;
-    float resolver_speed(const State& x) const;
-    Derivative derivatives(float torque_inverter, float omega_motor, const State& x) const;
+    // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
+    float resolver_angle(const State& x, int step);
+    Derivative derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const;
 };

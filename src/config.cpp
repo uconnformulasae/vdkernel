@@ -17,12 +17,14 @@ void read(const toml::table& root, std::string_view section, std::string_view ke
         );
 
     std::optional<double> v = node.value<double>();  // int -> double is allowed
-    if (!v)
+
+    if (!v) {
         throw std::runtime_error(
-    "vehicle config: [" + 
+            "vehicle config: [" + 
             std::string(section) + "]." + 
             std::string(key) + " is not a number"
         );
+    }
 
     out = static_cast<float>(*v);
 }
@@ -141,6 +143,7 @@ Vehicle load_vehicle(std::string_view path)
     LOAD("controller", controller, ff_ramp_rate);
     LOAD("controller", controller, ff_settle_tau);
     LOAD("controller", controller, ff_nominal_mu);
+    LOAD("controller", controller, resolver_compensator_tau);
 
     recompute_derived(v);
     return v;

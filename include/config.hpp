@@ -97,6 +97,7 @@ struct Controller {
     float ff_ramp_rate;
     float ff_settle_tau;
     float ff_nominal_mu;
+    float resolver_compensator_tau;
 };
 
 struct Vehicle {

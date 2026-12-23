@@ -35,5 +35,5 @@ struct PlantModel {
     static_assert(flat_size<State> > 0);
 
     Derivative derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque) const;
-    float torque_inverter(const Vehicle& veh, float t, float torque_request, const State& x);
+    float torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x);
 };

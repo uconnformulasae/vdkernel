@@ -36,13 +36,14 @@ float WheelEncoder::omega_front_est(const Vehicle& veh, double theta_front, doub
 }
 
 MotorResolver::MotorResolver(const Vehicle& veh) {
-    auto& sn = veh.sensors;
+    auto& ct = veh.controller;
     auto& pt = veh.powertrain;
 
-    a = std::exp(-pt.inverter_transmit_period/sn.resolver_filter_tau);
+    a = std::exp(-pt.inverter_transmit_period/ct.resolver_compensator_tau);
     af = std::exp(-pt.inverter_transmit_period/0.01);
     k  = (1.0 - af) / (1.0 - a);
 }
+
 float MotorResolver::omega_rear_est(const Vehicle& veh, double omega_motor_meas) {
     // lead compensator
 
@@ -53,7 +54,7 @@ float MotorResolver::omega_rear_est(const Vehicle& veh, double omega_motor_meas)
         initialized = true;
     }
 
-    omega_motor_hat  = af * omega_motor_hat + k * (omega_motor_meas - a * omega_motor_prev);
+    omega_motor_hat = af * omega_motor_hat + k * (omega_motor_meas - a * omega_motor_prev);
     omega_motor_prev = omega_motor_meas;
     return omega_motor_hat;
 }
