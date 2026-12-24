@@ -96,9 +96,12 @@ struct Controller {
     float pi_ki;
     float pi_fade_slope;
     float pi_enable_speed;
+    float pi_kappa_target;
+    float pi_minimum_slip_speed;
     float ff_ramp_rate;
     float ff_settle_tau;
     float ff_nominal_mu;
+    float ff_nominal_mass;
     float resolver_compensator_tau;
 };
 
@@ -112,3 +115,4 @@ struct Vehicle {
 };
 
 Vehicle load_vehicle(std::string_view path);
+void recompute_derived(Vehicle& veh);

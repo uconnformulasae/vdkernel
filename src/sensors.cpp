@@ -1,9 +1,11 @@
 #include "sensors.hpp"
 #include "config.hpp"
+#include <format>
 #include <numbers>
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <stdexcept>
 
 WheelEncoder::WheelEncoder(
     const Vehicle& veh
@@ -16,8 +18,6 @@ WheelEncoder::WheelEncoder(
     std::normal_distribution<double> unit(0.0, 1.0);
 
     tooth_error.resize(std::round(sn.encoder_ppr));
-
-    assert(sn.encoder_tooth_error_stddev < 0.1);
 
     for (auto& e : tooth_error) {
         // guards against a degenerate config where tooth error is extremely large

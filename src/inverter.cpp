@@ -115,10 +115,6 @@ float InverterProcessing::torque_inverter(float torque_command, float t, int ste
     return torque_after_deadtime;
 }
 
-float InverterProcessing::motor_torque(const State& x) const {
-    return x.actuation_torque.output;
-}
-
 // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
 float InverterProcessing::resolver_speed(const State& x, int step) {
     float omega_motor = x.resolver_speed.output;

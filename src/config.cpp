@@ -51,6 +51,82 @@ void recompute_derived(Vehicle& v)
     pt.shaft_damping = 2.0f * pt.driveline_zeta_locked * pt.driveline_angular_freq * pt.rotor_inertia_wheelside;
 }
 
+void verify_config(const Vehicle& veh) {
+    auto& ss = veh.suspension;
+    auto& pt = veh.powertrain;
+    auto& tr = veh.tires;
+    auto& ao = veh.aero;
+    auto& sn = veh.sensors;
+
+    if (ss.weight_distribution_front >= 1) {
+        throw std::runtime_error(std::format("degenerate config: front weight dist {:.2f}% >= 100%", ss.weight_distribution_front*100.0f));
+    }
+
+    if (ss.weight_transfer_instant_fraction >= 1) {
+        throw std::runtime_error(std::format("degenerate config: instant weight transfer portion {:.2f}% >= 100%", ss.weight_transfer_instant_fraction*100.0f));
+    }
+
+    if (ss.weight_transfer_tau <= 0) {
+        throw std::runtime_error(std::format("degenerate config: lagged weight transfer tau {:.4f}s <= 0s", ss.weight_transfer_tau));
+    }
+
+    if (pt.shaft_torque_scale >= 1) {
+        throw std::runtime_error(std::format("degenerate config: shaft torque scale {:.2f}% >= 100%", pt.shaft_torque_scale*100.0f));
+    }
+
+    if (pt.nominal_power_ratio >= 1) {
+        throw std::runtime_error(std::format("degenerate config: nominal power ratio {:.2f}% >= 100%", pt.nominal_power_ratio*100.0f));
+    }
+
+    if (pt.gearbox_efficiency >= 1) {
+        throw std::runtime_error(std::format("degenerate config: gearbox efficiency {:.2f}% >= 100%", pt.gearbox_efficiency*100.0f));
+    }
+
+    if (pt.inverter_torque_tau <= 0) {
+        throw std::runtime_error(std::format("degenerate config: inverter torque tau {:.4f}s <= 0s", pt.inverter_torque_tau));
+    }
+
+    if (pt.inverter_request_deadtime < 0) {
+        throw std::runtime_error(std::format("degenerate config: inverter request deadtime {:.4f}s < 0s", pt.inverter_request_deadtime));
+    }
+
+    if (pt.inverter_receive_period <= 0) {
+        throw std::runtime_error(std::format("degenerate config: inverter receive period {:.4f}s <= 0s", pt.inverter_receive_period));
+    }
+
+    if (pt.inverter_transmit_period <= 0) {
+        throw std::runtime_error(std::format("degenerate config: inverter receive period {:.4f}s <= 0s", pt.inverter_transmit_period));
+    }
+
+    if (tr.tire_falloff_tail > 1) {
+        throw std::runtime_error(std::format("degenerate config: tire falloff tail {:.2f}% > 100%", tr.tire_falloff_tail*100.0f));
+    }
+
+    if (tr.tire_load_sens >= 1) {
+        throw std::runtime_error(std::format("degenerate config: tire load sensitivity {:.2f}% >= 100%", tr.tire_load_sens*100.0f));
+    }
+
+    if (tr.tire_curvature_coefficient > 1) {
+        throw std::runtime_error(std::format("degenerate config: tire curvature coefficient {:.2f} >= 1", tr.tire_curvature_coefficient));
+    }
+
+    if (ao.downforce_distribution_front >= 1) {
+        throw std::runtime_error(std::format("degenerate config: front downforce dist {:.2f}% >= 100%", ao.downforce_distribution_front*100.0f));
+    }
+
+    if (sn.resolver_filter_tau <= 0) {
+        throw std::runtime_error(std::format("degenerate config: resolver filter tau {:.4f}s <= 0s", sn.resolver_filter_tau));
+    }
+
+    if (sn.controller_period <= 0) {
+        throw std::runtime_error(std::format("degenerate config: controller period {:.4f}s <= 0s", sn.controller_period));
+    }
+
+    if (sn.encoder_tooth_error_stddev > 0.1) {
+        throw std::runtime_error(std::format("degenerate config: encoder tooth pitch error {:.2f}% > 10%", sn.encoder_tooth_error_stddev*100.0f));
+    }
+}
+
 Vehicle load_vehicle(std::string_view path)
 {
     toml::table root;
@@ -142,11 +218,15 @@ Vehicle load_vehicle(std::string_view path)
     LOAD("controller", controller, pi_ki);
     LOAD("controller", controller, pi_fade_slope);
     LOAD("controller", controller, pi_enable_speed);
+    LOAD("controller", controller, pi_kappa_target);
+    LOAD("controller", controller, pi_minimum_slip_speed);
     LOAD("controller", controller, ff_ramp_rate);
     LOAD("controller", controller, ff_settle_tau);
     LOAD("controller", controller, ff_nominal_mu);
     LOAD("controller", controller, resolver_compensator_tau);
 
     recompute_derived(v);
+    verify_config(v);
+    
     return v;
 }

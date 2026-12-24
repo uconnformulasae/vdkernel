@@ -1,9 +1,10 @@
+#include <limits>
 #include <numbers>
 #include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <cmath>
-#include <cassert>
+#include <vector>
 
 #include "rapidcsv/rapidcsv.hpp"
 #include "argparse/argparse.hpp"
@@ -13,7 +14,7 @@
 
 // MODELING ASSUMPTIONS:
 // diff is effectively locked under launch acceleration
-// left and right tires have equal grip
+// left and right rear tires have equal grip
 // all wheels have equal rolling resistance
 // front wheel velocity is kinematically locked to body velocity
 // current loop tracks torque perfectly
@@ -64,15 +65,51 @@ float compute_feedforward(const Vehicle& veh, double t) {
     }
 }
 
-void replay_log(
-    const Vehicle& veh, 
-    const std::string& input_file, 
-    const std::string& output_file, 
-    bool drive_from_torque,
-    bool enable_launch_control,
-    bool corrected_current_limiter,
-    bool enable_resolver_compensator
+struct ReplayOptions {
+    bool drive_from_torque;
+    bool enable_launch_control;
+    bool corrected_current_limiter;
+    bool enable_resolver_compensator;
+};
+
+struct InputEntry {
+    float throttle_pct;
+    float iq_current;
+    float mu_scale;
+};
+
+struct ReplayInput {
+    ReplayOptions options;
+    std::vector<InputEntry> entries;
+};
+
+struct OutputEntry {
+    float t;
+    float a_body;
+    float v_body;
+    float x_body;
+    float T_motor;
+    float tire_kappa;
+    float Fz_axle;
+    float Fx_axle;
+    float RPM_actual;
+    float RPM_lagged;
+    float P_electrical;
+};
+
+struct ReplayOutput {
+    std::vector<OutputEntry> entries;
+    bool dnf = false;
+    float peak_kappa = 0;
+    float t_75m = std::numeric_limits<float>::infinity();
+};
+
+// Assumes replay input vector is sampled at 100Hz
+ReplayOutput replay_log(
+    Vehicle veh, 
+    const ReplayInput& replay_input
 ) {
+    recompute_derived(veh);
     auto& pt = veh.powertrain;
     auto& sn = veh.sensors;
     auto& ct = veh.controller;
@@ -83,26 +120,18 @@ void replay_log(
     const int controller_step = std::max(1, static_cast<int>(std::round(sn.controller_period/step_period)));
     const int resolver_step = std::max(1, static_cast<int>(std::round(pt.inverter_transmit_period/step_period)));
 
-    rapidcsv::Document doc(input_file, rapidcsv::LabelParams(0));
-
-    std::ofstream output(output_file);
-
+    std::vector<OutputEntry> output_entries;
+    
     auto controller = PI(veh.controller.pi_kp, veh.controller.pi_ki);
 
-    if (!output.is_open()) {
-        std::cerr << "Error: Could not open file for writing.\n";
-        return;
-    }
-
-    float stop_time = 6;
+    float stop_time = 5;
     int steps = std::round(stop_time/step_period);
+    output_entries.reserve(static_cast<int>(stop_time/logger_period));
     auto model = PlantModel(veh, step_period);
 
     PlantModel::State x{};
     PlantModel::Derivative dx{};
 
-    output << "t,a_body,v_body,x_body,Fx_axle,Fz_Axle,kappa,RPM_true,RPM_log,T_motor,P_electrical\n";
-    
     float torque_controller = std::numeric_limits<float>::infinity();
     
     float omega_motor_est = 0;
@@ -114,62 +143,101 @@ void replay_log(
     float torque_inverter = 0;
     float torque_request = 0;
 
+    float t_passed_staging = 0;
+    float t_passed_end = 0;
+    float peak_kappa = 0;
+
     for(int step = 0; step < steps; step++) {
         float t = step * step_period;
+        const size_t row_index = std::floor(t/logger_period);
+
+        if (t_passed_staging == 0 && x.vehicle_body.x_body > 0.3) {
+            t_passed_staging = t;
+        }
+
+        if (t_passed_end == 0 && x.vehicle_body.x_body > 75.3) {
+            t_passed_end = t;
+        }
+
+        float step_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
+
+        if (step_kappa > peak_kappa) {
+            peak_kappa = step_kappa;
+        }
         
-        float mu_scale = 1.0f;
+        if (row_index >= replay_input.entries.size()) {
+            return ReplayOutput{
+                .entries = output_entries,
+                .dnf = true,
+                .peak_kappa = peak_kappa,
+                .t_75m = std::numeric_limits<float>::infinity()
+            };
+        }
+
+        if(x.vehicle_body.x_body > 80) {
+            return ReplayOutput{
+                .entries = output_entries,
+                .dnf = true,
+                .peak_kappa = peak_kappa,
+                .t_75m = t_passed_end - t_passed_staging
+            };
+        }
+
+        float mu_scale = replay_input.entries.at(row_index).mu_scale;
 
         if (step % logger_step == 0) { // downsample to logger frequency
-            float a = dx.vehicle_body.v_body;
-            float v = x.vehicle_body.v_body;
-            float kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
-            float rpm_true = x.rear_axle.omega_motor * 60/(2*std::numbers::pi);
-            float rpm_log = model.inverter_processing.resolver_speed(x.inverter_processing, step)*60/(2*std::numbers::pi);
-            float T_motor = model.inverter_processing.motor_torque(x.inverter_processing);
+            float a_body = dx.vehicle_body.v_body;
+            float v_body = x.vehicle_body.v_body;
+            float x_body = x.vehicle_body.x_body;
+            float tire_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
+            float RPM_actual = x.rear_axle.omega_motor * 60/(2*std::numbers::pi);
+            float RPM_lagged = model.inverter_processing.resolver_speed(x.inverter_processing, step)*60/(2*std::numbers::pi);
+            float T_motor = x.inverter_processing.actuation_torque.output;
 
-            float Fz_down = model.aero_effects.Fz_down(veh, v);
-            float Fx_drag = model.aero_effects.Fx_drag(veh, v);
-            float Fz = model.weight_transfer.Fz_rear_weight(veh, a, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-            float Fx = model.tire_model.Fx_axle(veh, Fz, kappa, mu_scale);
+            float Fz_down = model.aero_effects.Fz_down(veh, v_body);
+            float Fx_drag = model.aero_effects.Fx_drag(veh, v_body);
+            float Fz_axle = model.weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
+            float Fx_axle = model.tire_model.Fx_axle(veh, Fz_axle, tire_kappa, mu_scale);
 
             float P_electrical = T_motor * x.rear_axle.omega_motor / pt.nominal_power_ratio;;
             
-            output << t << ",";
-            output << a << ",";
-            output << v << ",";
-            output << x.vehicle_body.x_body << ",";
-            output << Fx << ",";
-            output << Fz << ",";
-            output << kappa << ",";
-            output << rpm_true << ",";
-            output << rpm_log << ",";
-            output << T_motor << ",";
-            output << P_electrical << "\n";
+            output_entries.push_back(OutputEntry{
+                .t = t,
+                .a_body = a_body,
+                .v_body = v_body,
+                .x_body = x_body,
+                .T_motor = T_motor,
+                .tire_kappa = tire_kappa,
+                .Fz_axle = Fz_axle,
+                .Fx_axle = Fx_axle,
+                .RPM_actual = RPM_actual,
+                .RPM_lagged = RPM_lagged,
+                .P_electrical = P_electrical
+            });
         }
 
-        const size_t row_index = std::floor(t/logger_period);
-
+        
         float omega_resolver = model.inverter_processing.resolver_speed(x.inverter_processing, step);
         if (step % resolver_step == 0) {
-            omega_motor_est = model.sensor_processing.motor_resolver.omega_motor_est(veh, omega_resolver, enable_resolver_compensator);
+            omega_motor_est = model.sensor_processing.motor_resolver.omega_motor_est(veh, omega_resolver, replay_input.options.enable_resolver_compensator);
         }
 
         omega_front_est = model.sensor_processing.front_encoders.omega_front_est(veh, x.vehicle_body.x_body/pt.wheel_radius, t);
 
         if(step % controller_step == 0) {
-            if (drive_from_torque) {
-                float iq = doc.GetCell<float>("Iq_Feedback (A)", row_index);
+            if (replay_input.options.drive_from_torque) {
+                float iq = replay_input.entries.at(row_index).iq_current;
                 torque_inverter = iq * veh.powertrain.motor_kt;
             } else {
-                float tps = doc.GetCell<float>("Throttle_Pos (%)", row_index) / 100.0f;
-                float pack_voltage = model.torque_limits.pack_voltage(veh, model.inverter_processing.motor_torque(x.inverter_processing), x.rear_axle.omega_motor);
+                float tps = replay_input.entries.at(row_index).throttle_pct / 100.0f;
+                float pack_voltage = model.torque_limits.pack_voltage(veh, x.inverter_processing.actuation_torque.output, x.rear_axle.omega_motor);
                 
-                torque_request = model.torque_limits.calculate_torque(veh, tps, omega_resolver, pack_voltage, corrected_current_limiter); 
+                torque_request = model.torque_limits.calculate_torque(veh, tps, omega_resolver, pack_voltage, replay_input.options.corrected_current_limiter); 
                 
                 float omega_rear = x.rear_axle.omega_rear;
                 float v_front = x.vehicle_body.v_body;
 
-                if (enable_launch_control) {
+                if (replay_input.options.enable_launch_control) {
                     float v_rear_est = omega_motor_est / pt.gear_ratio * pt.wheel_radius;
                     float v_front_est = omega_front_est * pt.wheel_radius;
 
@@ -181,14 +249,13 @@ void replay_log(
                     if (enabled_feedback) {
                         float feedback_fade = std::clamp(ct.pi_fade_slope * (t - t_enable_feedback), 0.0f, 1.0f);
 
-                        // TODO_ME: minimum slip speed target 0.4m/s is a hack, it should be replaced with a proper
-                        // handling of period measurement lag
-
+                        // NOTE: min slip speed is technically a hack
+                        // should probably be replaced with a more principled solution?
                         torque_controller = 
                             compute_feedforward(veh, t) + 
                             feedback_fade * controller.calculate(
                                 v_rear_est - v_front_est, 
-                                std::max(v_front_est * veh.tires.tire_kappa_peak, 0.4f), 
+                                std::max(v_front_est * ct.pi_kappa_target, ct.pi_minimum_slip_speed), 
                                 t
                         );
                     } else {
@@ -198,16 +265,22 @@ void replay_log(
             }
         }
 
-        if (!drive_from_torque) {
+        if (!replay_input.options.drive_from_torque) {
             torque_inverter = model.torque_inverter(veh, t, step, std::min(torque_request, torque_controller), x);
         }
 
-        x = RK4_step([&veh, &model, &dx, torque_inverter, drive_from_torque, mu_scale](float _, const PlantModel::State& x) {
-            dx = model.derivatives(veh, torque_inverter, x, drive_from_torque, mu_scale);
+        x = RK4_step([&veh, &model, &dx, torque_inverter, replay_input, mu_scale](float _, const PlantModel::State& x) {
+            dx = model.derivatives(veh, torque_inverter, x, replay_input.options.drive_from_torque, mu_scale);
             return dx;
         }, x, t, step_period);
     }
 
+    return ReplayOutput{
+        .entries = output_entries,
+        .dnf = false,
+        .peak_kappa = peak_kappa,
+        .t_75m = t_passed_end - t_passed_staging
+    };
 }
 
 int main(int argc, char *argv[]) {
@@ -239,10 +312,6 @@ int main(int argc, char *argv[]) {
         .default_value(false)
         .implicit_value(true);
     
-    program.add_argument("--corrected-current-limiter")
-        .default_value(false)
-        .implicit_value(true);
-    
     program.add_argument("--enable-resolver-compensator")
         .default_value(false)
         .implicit_value(true);
@@ -266,18 +335,59 @@ int main(int argc, char *argv[]) {
 
     auto vehicle = load_vehicle(config_file);
 
-    std::cout << "replaying from: " << input_file << "\n";
-    std::cout << "logging to: " << output_file << "\n";
+    rapidcsv::Document doc(input_file);
 
-    replay_log(
+    
+    const size_t throttle_pct_idx = doc.GetColumnIdx("Throttle_Pos (%)");
+    const size_t iq_current_idx = doc.GetColumnIdx("Iq_Feedback (A)");
+    const size_t log_row_count = doc.GetRowCount();
+    std::vector<InputEntry> entries(log_row_count);
+
+    for (size_t i = 0; i < log_row_count; i++) {
+        entries[i] = InputEntry{
+            .throttle_pct = doc.GetCell<float>(throttle_pct_idx, i),
+            .iq_current = doc.GetCell<float>(iq_current_idx, i),
+            .mu_scale = 1
+        };
+    }
+
+    auto options = ReplayOptions {
+        .drive_from_torque = drive_from_torque,
+        .enable_launch_control = enable_launch_control,
+        .corrected_current_limiter = corrected_current_limiter,
+        .enable_resolver_compensator = enable_resolver_compensator
+    };
+
+    auto input = ReplayInput{
+        .options = options,
+        .entries = entries
+    };
+
+    auto replay_output = replay_log(
         vehicle,
-        input_file, 
-        output_file, 
-        drive_from_torque, 
-        enable_launch_control, 
-        corrected_current_limiter,
-        enable_resolver_compensator
+        input
     );
+
+    std::ofstream output(output_file);
+
+    output << "t,a_body,v_body,x_body,Fx_axle,Fz_Axle,kappa,RPM_true,RPM_log,T_motor,P_electrical\n";
+
+    for (const auto& output_entry : replay_output.entries) {
+        output << output_entry.t << ",";
+        output << output_entry.a_body << ",";
+        output << output_entry.v_body << ",";
+        output << output_entry.x_body << ",";
+        output << output_entry.Fx_axle << ",";
+        output << output_entry.Fz_axle << ",";
+        output << output_entry.tire_kappa << ",";
+        output << output_entry.RPM_actual << ",";
+        output << output_entry.RPM_lagged << ",";
+        output << output_entry.T_motor << ",";
+        output << output_entry.P_electrical << "\n";
+    }
+    
+    std::cout << "75m time: " << replay_output.t_75m << "\n";
+    std::cout << "peak slip: " << replay_output.peak_kappa*100.0f << "%\n";
 
     return 0;
 }

@@ -14,7 +14,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     if (drive_from_torque) {
         T_motor = torque_inverter;
     } else {
-        T_motor = inverter_processing.motor_torque(x.inverter_processing);
+        T_motor = x.inverter_processing.actuation_torque.output;
     }   
 
     float omega_motor = x.rear_axle.omega_motor;
@@ -39,7 +39,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     for (int i = 0; i < 8; i++) {
         double error  = g(a_body) - a_body;
 
-        // finite-difference step, m/s^2
+        // finite-difference step
         const double h = 1e-4f;
         double delta_error = (g(a_body + h) - g(a_body)) / h - 1.0f;
         double step = error / delta_error;
@@ -65,7 +65,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
 float PlantModel::torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x) {
     auto& pt = veh.powertrain;
     float omega_motor = x.rear_axle.omega_motor;
-    float T_motor = inverter_processing.motor_torque(x.inverter_processing);
+    float T_motor = x.inverter_processing.actuation_torque.output;
     float torque_command = torque_limits.torque_command(veh, torque_request, omega_motor);
     float torque_inverter = inverter_processing.torque_inverter(torque_command, t, step);
 

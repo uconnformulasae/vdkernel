@@ -91,8 +91,7 @@ float VehicleBody::a_body(const Vehicle& veh, float v_body, float Fx_axle, float
     // differentiable tanh smoothsign
     float F_roll=ss.rolling_resistance*(ss.total_mass*ss.gravity_acceleration+Fz_down)*std::tanh(v_body/0.1f);
     
-    // the two front wheel inertias 'count twice':
-    // they take energy to move translationally and spin up rotationally
+    // count force needed to spin up driven wheels as well as move them translationally
     return (Fx_axle - F_roll - Fx_drag)/(ss.total_mass + (2 * pt.wheel_inertia)/(pt.wheel_radius*pt.wheel_radius));
 }
 

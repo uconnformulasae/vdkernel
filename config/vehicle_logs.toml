@@ -32,8 +32,8 @@ inverter_transmit_period = 0.003 # s, Inverter CAN TX period [tunable]
 iq_limit = 360 # A, q-axis current limit [tunable, 360 in autox tune]
 id_limit = 30 # A, d-axis current limit [tunable, 30 in autox tune]
 pole_pairs = 10 # count, the number of inverter pole pairs
-bms_disch_lim = 260 # A, BMS current limit, an LVCU code bug causes it to stay fixed at 125A
-initial_battery_voltage = 410 # V, starting battery voltage [was about 365V]
+bms_disch_lim = 125 # A, BMS current limit, an LVCU code bug causes it to stay fixed at 125A
+initial_battery_voltage = 367 # V, starting battery voltage
 voltage_utilization = 0.9 # ratio, the percentage of the pack voltage the motor can use (fit to logs) [minor uncertainty]
 series_resistance = 0.27 # Ohms, lumped pack resistance fit to logs [minor uncertainty]
 nominal_soc = 0.6 # ratio, nominal state-of-charge percentage
@@ -70,13 +70,14 @@ accel_overread_mean=0.6 # m/s^2, log observed over-reading of IMU under hard lau
 accel_overread_stddev=0.3 # m/s^2, [major uncertainty]
 controller_period = 0.003 # s, controller period matched with max inverter command rate
 
-
 [controller]
 pi_kp=60
 pi_ki=1000
 pi_fade_slope=10
 pi_enable_speed = 0.5
+pi_kappa_target = 0.0958207
+pi_minimum_slip_speed = 0.4
 ff_ramp_rate=2000
 ff_settle_tau=0.05
-ff_nominal_mu=1.2
+ff_nominal_mu=1.3
 resolver_compensator_tau=0.146

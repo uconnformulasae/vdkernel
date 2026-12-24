@@ -38,7 +38,6 @@ struct InverterProcessing {
     
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float torque_inverter(float torque_command, float t, int step);
-    float motor_torque(const State& x) const;
 
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float resolver_speed(const State& x, int step);

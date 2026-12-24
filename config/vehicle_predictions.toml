@@ -1,0 +1,83 @@
+[suspension]
+total_mass = 290 # kg, car and driver [NOTE: must be jointly set with torque scale and driveline drag] [moderate uncertainty] [range is ~278kg to ~310kg]
+cg_height = 0.2794 # m, center of gravity height
+rolling_resistance = 0.015 # unitless, rolling resistance coefficient
+frame_wheelbase = 1.549 # m, distance from front to rear wheels
+weight_distribution_front = 0.53 # ratio, front weight percentage [moderate uncertainty]
+gravity_acceleration = 9.81 #m/s^2, proper acceleration stationary on a flat surface
+weight_transfer_tau = 0.2 # s, first order lag on elastic weight transfer [high uncertainty]
+weight_transfer_instant_fraction = 0.45 # ratio, proportion of geometric (instantaneous) weight transfer. scales with anti-squat
+
+[powertrain]
+gear_ratio = 3.636363 # ratio, gear ratio 40:11
+rotor_inertia = 0.0383 # kg*m^2, 2020 Emrax 228 medium voltage rotor inertia
+wheel_inertia = 0.15 # kg*m^2, per wheel inertia estimate [high uncertainty]
+wheel_radius = 0.2042 # m, unloaded wheel radius, loaded probably slightly smaller
+motor_kt = 0.51 # Nm/A, Emrax 228 0.75 Nm/Arms converted to Nm/A peak then scaled down to match launch logs
+motor_ld = 76e-6 # H, d-axis inductance, Emrax 228 datasheet
+motor_lq = 79e-6 # H, q-axis inductance, Emrax 228 datasheet
+motor_phase_resistance = 7e-3 # Ohms, phase resistance at 25C, Emrax 228 datasheet
+shaft_torque_scale = 0.92 # unitless, empirical post-limits torque scale factor, car mass dependent (trades off against it) [minor uncertainty]
+driveline_drag = 7.4 # Nm, zero-torque driveline drag referred to the motor shaft, car mass dependent [minor uncertainty]
+nominal_power_ratio = 0.945 # unitless, (Iq * motor_kt * omega) / pack power, measured from 6013 logs using Pack_Current [minor uncertainty]
+gearbox_efficiency = 0.96 # unitless, mechanical efficiency between motor and contact patch
+motor_torque_limit = 220 # Nm, inverter torque cap [tunable]
+motor_speed_limit = 6000 # RPM, max RPM before inverter slews to 0 torque [tunable]
+motor_overspeed_limit = 6500 # RPM, RPM at which 0 torque is forced by the inverter
+inverter_torque_tau = 0.002 # s, First order lag on torque command [high uncertainty]
+inverter_request_deadtime = 0.002 # s, The pure deadtime between torque request and actuation [high uncertainty]
+torque_rate_limit = 6666.6666 # Nm/s, torque slew rate [tunable]
+inverter_receive_period = 0.003 # s, Inverter CAN RX period, always 3ms on Cascadia CM200DX
+inverter_transmit_period = 0.003 # s, Inverter CAN TX period [tunable]
+iq_limit = 360 # A, q-axis current limit [tunable, 360 in autox tune]
+id_limit = 30 # A, d-axis current limit [tunable, 30 in autox tune]
+pole_pairs = 10 # count, the number of inverter pole pairs
+bms_disch_lim = 260 # A, BMS current limit, an LVCU code bug causes it to stay fixed at 125A
+initial_battery_voltage = 410 # V, starting battery voltage [was about 365V]
+voltage_utilization = 0.9 # ratio, the percentage of the pack voltage the motor can use (fit to logs) [minor uncertainty]
+series_resistance = 0.27 # Ohms, lumped pack resistance fit to logs [minor uncertainty]
+nominal_soc = 0.6 # ratio, nominal state-of-charge percentage
+power_limit = 77000 # Watts, 80kW rules-mandated limit bumped down to 77kW for headroom
+driveline_freq_locked=15 # Hz, driveline torsional mode with wheel locked [high uncertainty]
+driveline_zeta_locked=0.04 # ratio, structural damping ratio with wheel locked [high uncertainty]
+
+[tires]
+tire_mu_peak= 1.35 # ratio, mu at optimal slip ratio [high uncertainty]
+tire_kappa_peak = 0.0958207 # ratio, slip ratio at which peak tractive force is generated [high uncertainty]
+tire_falloff_tail = 0.90 # ratio, force at large slip divided by peak force [high uncertainty]
+tire_load_sens = 0.120995 # ratio, drop in mu per unit of normalized load [high uncertainty]
+tire_relaxation_length = 0.15 # m, relaxation length of the tires that determines lag on force output [high uncertainty]
+tire_nominal_Fz = 1000 # N, nominal normal force on tire
+tire_curvature_coefficient = -2.35 # unitless, curvature coefficient [high uncertainty]
+
+[aero]
+downforce_distribution_front=0.534 # ratio, The percentage of downforce distributed to the front
+drag_coefficient = 1.208 # m^2, drag coefficient equivalent to CdA
+downforce_coefficient = 1.987 # m^2, downforce coefficient equivalent to -ClA
+air_density=1.12 # kg/m^3, calibrated from log
+frontal_area=1 # m^2, the frontal area (implies drag and downforce coeff equal to CdA, -ClA)
+
+[sensors]
+encoder_ppr = 36 # count, number of teeth on front wheel encoders. subject to change
+encoder_tooth_error_stddev = 0.02 # ratio, tooth position error stddev as a fraction of tooth pitch [placeholder]
+encoder_seed = 42 # selects the random tooth error pattern
+resolver_rpm_resolution = 1 # count, smallest RPM resolver can report
+resolver_filter_tau = 0.146 # s, time constant of filtering on reported resolver RPM [high uncertainty]
+accel_bias_mean = 1.121 # m/s^2, mean of the per-run random constant accelerometer bias [minor uncertainty]
+accel_bias_stddev = 0.04 # m/s^2, stddev of the per-run random constant accelerometer bias [minor uncertainty]
+accel_reading_stddev = 0.05 # m/s^2, stddev of the accelerometer reading noise [moderate uncertainty]
+accel_overread_mean=0.6 # m/s^2, log observed over-reading of IMU under hard launch [moderate uncertainty]
+accel_overread_stddev=0.3 # m/s^2, [major uncertainty]
+controller_period = 0.003 # s, controller period matched with max inverter command rate
+
+[controller]
+pi_kp=60
+pi_ki=1000
+pi_fade_slope=10
+pi_enable_speed = 0.5
+pi_kappa_target = 0.0958207
+pi_minimum_slip_speed = 0.4
+ff_ramp_rate=2000
+ff_settle_tau=0.05
+ff_nominal_mu=1.3
+resolver_compensator_tau=0.146
