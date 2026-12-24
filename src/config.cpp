@@ -126,6 +126,8 @@ Vehicle load_vehicle(std::string_view path)
 
     // [sensors]
     LOAD("sensors", sensors, encoder_ppr);
+    LOAD("sensors", sensors, encoder_tooth_error_stddev);
+    LOAD("sensors", sensors, encoder_seed);
     LOAD("sensors", sensors, resolver_rpm_resolution);
     LOAD("sensors", sensors, resolver_filter_tau);
     LOAD("sensors", sensors, accel_bias_mean);

@@ -127,14 +127,6 @@ float InverterProcessing::resolver_speed(const State& x, int step) {
     return readout_after_zoh;
 }
 
-// NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-float InverterProcessing::resolver_angle(const State& x, int step) {
-    constexpr double two_pi = 2.0 * std::numbers::pi;
-    const float angle = x.resolver_angle;
-
-    return angle_zoh.zoh(angle - two_pi * std::floor(angle / two_pi), step);
-}
-
 InverterProcessing::Derivative InverterProcessing::derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const {
     return {
         .actuation_torque = torque_actuation_lag.derivatives(torque_inverter, x.actuation_torque),

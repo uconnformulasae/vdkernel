@@ -6,7 +6,7 @@ PlantModel::PlantModel(const Vehicle& veh, double step_size) : tire_model(comput
 
 }
 
-PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque) const {
+PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque, float mu_scale) const {
     auto& pt = veh.powertrain;
 
     float T_motor = 0;
@@ -29,7 +29,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     // 
     auto g = [&](float a_guess) {
         float Fz_axle = weight_transfer.Fz_rear_weight(veh, a_guess, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-        float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa);
+        float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa, mu_scale);
         return vehicle_body.a_body(veh, v_body, Fx_axle, Fz_down, Fx_drag);
     };
 
@@ -49,7 +49,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
 
     // algebraic loop with a_body
     float Fz_axle = weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-    float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa);
+    float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa, mu_scale);
 
     float omega_rear = x.rear_axle.omega_rear;
 

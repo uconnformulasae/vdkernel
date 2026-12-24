@@ -69,7 +69,8 @@ void replay_log(
     const std::string& output_file, 
     bool drive_from_torque,
     bool enable_launch_control,
-    bool corrected_current_limiter
+    bool corrected_current_limiter,
+    bool enable_resolver_compensator
 ) {
     auto& pt = veh.powertrain;
     auto& sn = veh.sensors;
@@ -112,11 +113,11 @@ void replay_log(
     float torque_inverter = 0;
     float torque_request = 0;
 
-    // TODO_ME: CHANGE ZOH!!!
-
     for(int step = 0; step < steps; step++) {
         float t = step * step_period;
         
+        float mu_scale = 1.0f;
+
         if (step % logger_step == 0) { // downsample to logger frequency
             float a = dx.vehicle_body.v_body;
             float v = x.vehicle_body.v_body;
@@ -128,7 +129,7 @@ void replay_log(
             float Fz_down = model.aero_effects.Fz_down(veh, v);
             float Fx_drag = model.aero_effects.Fx_drag(veh, v);
             float Fz = model.weight_transfer.Fz_rear_weight(veh, a, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-            float Fx = model.tire_model.Fx_axle(veh, Fz, kappa);
+            float Fx = model.tire_model.Fx_axle(veh, Fz, kappa, mu_scale);
 
             float P_electrical = T_motor * x.rear_axle.omega_motor / pt.nominal_power_ratio;;
             
@@ -149,10 +150,9 @@ void replay_log(
 
         float omega_resolver = model.inverter_processing.resolver_speed(x.inverter_processing, step);
         if (step % resolver_step == 0) {
-            omega_motor_est = model.sensor_processing.motor_resolver.omega_rear_est(veh, omega_resolver);
+            omega_motor_est = model.sensor_processing.motor_resolver.omega_motor_est(veh, omega_resolver, enable_resolver_compensator);
         }
 
-        // TODO_ME: add tooth spacing error for encoder
         omega_front_est = model.sensor_processing.front_encoders.omega_front_est(veh, x.vehicle_body.x_body/pt.wheel_radius, t);
 
         if(step % controller_step == 0) {
@@ -200,8 +200,8 @@ void replay_log(
 
         torque_inverter = model.torque_inverter(veh, t, step, std::min(torque_request, torque_controller), x);
 
-        x = RK4_step([&veh, &model, &dx, torque_inverter, drive_from_torque](float _, const PlantModel::State& x) {
-            dx = model.derivatives(veh, torque_inverter, x, drive_from_torque);
+        x = RK4_step([&veh, &model, &dx, torque_inverter, drive_from_torque, mu_scale](float _, const PlantModel::State& x) {
+            dx = model.derivatives(veh, torque_inverter, x, drive_from_torque, mu_scale);
             return dx;
         }, x, t, step_period);
     }
@@ -237,6 +237,14 @@ int main(int argc, char *argv[]) {
         .default_value(false)
         .implicit_value(true);
     
+    program.add_argument("--corrected-current-limiter")
+        .default_value(false)
+        .implicit_value(true);
+    
+    program.add_argument("--enable-resolver-compensator")
+        .default_value(false)
+        .implicit_value(true);
+    
     try {
         program.parse_args(argc, argv);
     }
@@ -252,13 +260,22 @@ int main(int argc, char *argv[]) {
     auto drive_from_torque = program.get<bool>("--drive-from-torque");
     auto enable_launch_control = program.get<bool>("--enable-launch-control");
     auto corrected_current_limiter = program.get<bool>("--corrected-current-limiter");
+    auto enable_resolver_compensator = program.get<bool>("--enable-resolver-compensator");
 
     auto vehicle = load_vehicle(config_file);
 
     std::cout << "replaying from: " << input_file << "\n";
     std::cout << "logging to: " << output_file << "\n";
 
-    replay_log(vehicle, input_file, output_file, drive_from_torque, enable_launch_control, corrected_current_limiter);
+    replay_log(
+        vehicle,
+        input_file, 
+        output_file, 
+        drive_from_torque, 
+        enable_launch_control, 
+        corrected_current_limiter,
+        enable_resolver_compensator
+    );
 
     return 0;
 }

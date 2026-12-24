@@ -3,30 +3,76 @@
 #include <numbers>
 #include <cmath>
 #include <cstdint>
+#include <random>
+
+WheelEncoder::WheelEncoder(
+    const Vehicle& veh
+) : 
+    tooth_spacing(2.0 * std::numbers::pi / veh.sensors.encoder_ppr),
+    edge_buffer() 
+{
+    const auto& sn = veh.sensors;
+    std::mt19937 rng(static_cast<std::uint32_t>(sn.encoder_seed));
+    std::normal_distribution<double> unit(0.0, 1.0);
+
+    tooth_error.resize(std::round(sn.encoder_ppr));
+
+    assert(sn.encoder_tooth_error_stddev < 0.1);
+
+    for (auto& e : tooth_error) {
+        // guards against a degenerate config where tooth error is extremely large
+        // which could cause a later edge to be timed before an earlier one
+        // when 1 + e[n+1] - e[n] is negative
+
+        // assumes the two front wheels are averaged
+        float average_encoder_tooth_error_stddev = sn.encoder_tooth_error_stddev/std::sqrt(2);
+        e = std::clamp(average_encoder_tooth_error_stddev * unit(rng), -0.45, 0.45);
+    }
+}
+
+float WheelEncoder::edge_position(std::int64_t n) const {
+    // edge position including tooth spacing error
+    return pos_start + (n + tooth_error[n % tooth_error.size()] - tooth_error[0]) * tooth_spacing;
+}
 
 // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
 float WheelEncoder::omega_front_est(const Vehicle& veh, double theta_front, double t) {
-    const double step_size = 2.0 * std::numbers::pi / veh.sensors.encoder_ppr;
-
     if (!initialized) {
         t_prev = t;
         pos_prev = theta_front;
-        cnt_last = 0;
-        pos_next_edge = theta_front + step_size;
+        pos_start = theta_front;
         omega_last = 0.0;
         initialized = true;
     }
 
     const double t_delta = t - t_prev;
 
-    while (t_delta > 0 && theta_front >= pos_next_edge) {
-        const double t_edge = t_prev + (pos_next_edge - pos_prev) / (theta_front - pos_prev) * t_delta;
-        const auto cnt = static_cast<std::int64_t>(std::floor(t_edge / 1e-6));
-        const double period_meas = (cnt - cnt_last) * 1e-6;
+    while (t_delta > 0 && theta_front >= edge_position(edge_index)) {
+        const double pos_edge = edge_position(edge_index);
+        const double t_edge = t_prev + (pos_edge - pos_prev) / (theta_front - pos_prev) * t_delta;
+        const uint32_t cnt = static_cast<std::uint32_t>(std::floor(t_edge / 1e-6));
 
-        omega_last = step_size / period_meas;
+        // what would run on the ECU
+        const double period_meas = (cnt - cnt_last) * 1e-6;
+        edge_buffer[edge_count % N_BUFFER_EDGES] = cnt;
+        edge_count++;
+
+        uint32_t k_edges = 1;
+        uint32_t k_max = std::min<uint32_t>(edge_count - 1, N_BUFFER_EDGES - 1);
+
+        while (k_edges < k_max && cnt - edge_buffer[(edge_count - 1 - k_edges) % N_BUFFER_EDGES] <= WINDOW_US) {
+            k_edges++;
+        }
+
+        const uint32_t span = cnt - edge_buffer[(edge_count - 1 - k_edges) % N_BUFFER_EDGES];
+        if (span == 0) return 0.0f;           // bad data, flag a fault
+
+        omega_last = k_edges * tooth_spacing / (span * 1e-6f);
+        
+
+        // sim bookkeeping
         cnt_last = cnt;
-        pos_next_edge += step_size;
+        edge_index++;
     }
 
     pos_prev = theta_front;
@@ -44,7 +90,11 @@ MotorResolver::MotorResolver(const Vehicle& veh) {
     k  = (1.0 - af) / (1.0 - a);
 }
 
-float MotorResolver::omega_rear_est(const Vehicle& veh, double omega_motor_meas) {
+float MotorResolver::omega_motor_est(const Vehicle& veh, double omega_motor_meas, bool enable_resolver_compensator) {
+    if (!enable_resolver_compensator) {
+        return omega_motor_meas;
+    }
+    
     // lead compensator
 
     if (!initialized) {
@@ -59,6 +109,6 @@ float MotorResolver::omega_rear_est(const Vehicle& veh, double omega_motor_meas)
     return omega_motor_hat;
 }
 
-SensorProcessing::SensorProcessing(const Vehicle& veh) : motor_resolver(veh) {
+SensorProcessing::SensorProcessing(const Vehicle& veh) : front_encoders(veh), motor_resolver(veh) {
 
 }

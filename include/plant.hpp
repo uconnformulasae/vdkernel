@@ -34,6 +34,13 @@ struct PlantModel {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
-    Derivative derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque) const;
+    Derivative derivatives(
+        const Vehicle& veh, 
+        float torque_inverter, 
+        const State& x, 
+        bool drive_from_torque,
+        float mu_scale
+    ) const;
+    
     float torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x);
 };

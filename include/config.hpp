@@ -79,6 +79,8 @@ struct Aero {
 
 struct Sensors {
     float encoder_ppr; // count, number of teeth on front wheel encoders. subject to change
+    float encoder_tooth_error_stddev;
+    float encoder_seed;
     float resolver_rpm_resolution; // count, smallest RPM resolver can report
     float resolver_filter_tau; // s, time constant of filtering on reported resolver RPM [high uncertainty]
     float accel_bias_mean; // m/s^2, mean of the per-run random constant accelerometer bias [minor uncertainty]
