@@ -59,10 +59,9 @@ float TorqueLimits::pack_voltage(const Vehicle& veh, float motor_torque, float o
     return 0.5f * (V0 + std::sqrt(std::max(disc, 0.0f)));
 }
 
-// TODO_ME: understand this
 // largest torque the inverter can make at this speed with the d-axis current at its limit
-// NOTE: motor_torque must be the lagged torque state, not the torque being limited.
 // iterating torque -> sag -> limit algebraically diverges above ~5000 RPM
+// NOTE: motor_torque must be the lagged torque state, not the torque being limited
 float TorqueLimits::voltage_limited_torque(const Vehicle& veh, float motor_torque, float omega_motor) const {
     auto& pt = veh.powertrain;
 
@@ -80,7 +79,7 @@ float TorqueLimits::voltage_limited_torque(const Vehicle& veh, float motor_torqu
     float vq0 = omega_elec * (flux_linkage - pt.motor_ld * pt.id_limit);
 
     float a = R*R + XLq*XLq;
-    float b = R*vq0 - XLq*vd0; // half of the linear coefficient
+    float b = R*vq0 - XLq*vd0;
     float c = vd0*vd0 + vq0*vq0 - V_phase_max*V_phase_max;
 
     // back EMF alone uses all of the voltage

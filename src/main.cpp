@@ -17,6 +17,7 @@
 // all wheels have equal rolling resistance
 // front wheel velocity is kinematically locked to body velocity
 // current loop tracks torque perfectly
+// there is no significant noise/delay on the voltage reading used to calculate power limits
 
 // f(t, x) takes a state struct and returns its derivative struct
 template<typename F, typename State>
@@ -47,7 +48,7 @@ float compute_feedforward(const Vehicle& veh, double t) {
     
     float k = 1; // safety scale factor for feedforward
     
-    float T_hold = (k * F * pt.wheel_radius)/(pt.gear_ratio * pt.gearbox_efficiency); // fixed point traction limited torque
+    float T_hold = ((k * F * pt.wheel_radius) / (pt.gear_ratio * pt.gearbox_efficiency) + pt.driveline_drag) / pt.shaft_torque_scale;; // fixed point traction limited torque
     float T_rate=ct.ff_ramp_rate;
     float T_tau  = ct.ff_settle_tau;   // settling time constant for asymptotic approach
     
@@ -160,7 +161,6 @@ void replay_log(
                 float iq = doc.GetCell<float>("Iq_Feedback (A)", row_index);
                 torque_inverter = iq * veh.powertrain.motor_kt;
             } else {
-                // TODO_ME: handle pack voltage reading delay/noise
                 float tps = doc.GetCell<float>("Throttle_Pos (%)", row_index) / 100.0f;
                 float pack_voltage = model.torque_limits.pack_voltage(veh, model.inverter_processing.motor_torque(x.inverter_processing), x.rear_axle.omega_motor);
                 
@@ -198,7 +198,9 @@ void replay_log(
             }
         }
 
-        torque_inverter = model.torque_inverter(veh, t, step, std::min(torque_request, torque_controller), x);
+        if (!drive_from_torque) {
+            torque_inverter = model.torque_inverter(veh, t, step, std::min(torque_request, torque_controller), x);
+        }
 
         x = RK4_step([&veh, &model, &dx, torque_inverter, drive_from_torque, mu_scale](float _, const PlantModel::State& x) {
             dx = model.derivatives(veh, torque_inverter, x, drive_from_torque, mu_scale);

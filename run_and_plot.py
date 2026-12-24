@@ -62,7 +62,7 @@ axs[0, 0].set_xlabel("Time (s)")
 axs[0, 0].set_ylabel("RPM (rpm)")
 axs[0, 0].legend()
 
-axs[0, 1].plot(df_log["Time (s)"], (df_log["LateralAcc (g)"]-0.11)*9.81, label="Log Accel")
+axs[0, 1].plot(df_log["Time (s)"], (df_log["LateralAcc (g)"]-0.11-0.06)*9.81, label="Log Accel")
 axs[0, 1].plot(df_sim["t"], df_sim["a_body"], label="Sim Accel")
 axs[0, 1].set_xlabel("Time (s)")
 axs[0, 1].set_ylabel("Acceleration (m/s^2)")
