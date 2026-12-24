@@ -68,7 +68,7 @@ accel_bias_stddev = 0.04 # m/s^2, stddev of the per-run random constant accelero
 accel_reading_stddev = 0.05 # m/s^2, stddev of the accelerometer reading noise [moderate uncertainty]
 accel_overread_mean=0.6 # m/s^2, log observed over-reading of IMU under hard launch [moderate uncertainty]
 accel_overread_stddev=0.3 # m/s^2, [major uncertainty]
-controller_period = 0.003 # s, controller period matched with max inverter command rate
+controller_period = 0.011 # s, controller period matched with max inverter command rate
 
 [controller]
 pi_kp=60

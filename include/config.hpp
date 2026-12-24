@@ -101,7 +101,6 @@ struct Controller {
     float ff_ramp_rate;
     float ff_settle_tau;
     float ff_nominal_mu;
-    float ff_nominal_mass;
     float resolver_compensator_tau;
 };
 

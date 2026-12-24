@@ -149,7 +149,7 @@ ReplayOutput replay_log(
 
     for(int step = 0; step < steps; step++) {
         float t = step * step_period;
-        const size_t row_index = std::floor(t/logger_period);
+        const size_t row_index = std::floor(step/logger_step);
 
         if (t_passed_staging == 0 && x.vehicle_body.x_body > 0.3) {
             t_passed_staging = t;
