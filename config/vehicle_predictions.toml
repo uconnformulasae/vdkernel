@@ -81,3 +81,4 @@ ff_ramp_rate=2000
 ff_settle_tau=0.05
 ff_nominal_mu=1.3
 resolver_compensator_tau=0.146
+resolver_compensator_tauf=0.005

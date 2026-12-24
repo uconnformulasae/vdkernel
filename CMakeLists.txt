@@ -23,6 +23,7 @@ add_executable(${PROJECT_NAME}
     src/sensors.cpp
     src/plant.cpp
     src/pid.cpp
+    src/sim.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

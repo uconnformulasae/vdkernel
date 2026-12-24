@@ -57,6 +57,11 @@ void verify_config(const Vehicle& veh) {
     auto& tr = veh.tires;
     auto& ao = veh.aero;
     auto& sn = veh.sensors;
+    auto& ct = veh.controller;
+
+    if (ss.total_mass <= 0) {
+        throw std::runtime_error(std::format("degenerate config: total mass {:.2f}kg <= 0kg", ss.total_mass));
+    }
 
     if (ss.weight_distribution_front >= 1) {
         throw std::runtime_error(std::format("degenerate config: front weight dist {:.2f}% >= 100%", ss.weight_distribution_front*100.0f));
@@ -70,16 +75,16 @@ void verify_config(const Vehicle& veh) {
         throw std::runtime_error(std::format("degenerate config: lagged weight transfer tau {:.4f}s <= 0s", ss.weight_transfer_tau));
     }
 
-    if (pt.shaft_torque_scale >= 1) {
-        throw std::runtime_error(std::format("degenerate config: shaft torque scale {:.2f}% >= 100%", pt.shaft_torque_scale*100.0f));
+    if (pt.shaft_torque_scale > 1) {
+        throw std::runtime_error(std::format("degenerate config: shaft torque scale {:.2f}% > 100%", pt.shaft_torque_scale*100.0f));
     }
 
     if (pt.nominal_power_ratio >= 1) {
         throw std::runtime_error(std::format("degenerate config: nominal power ratio {:.2f}% >= 100%", pt.nominal_power_ratio*100.0f));
     }
 
-    if (pt.gearbox_efficiency >= 1) {
-        throw std::runtime_error(std::format("degenerate config: gearbox efficiency {:.2f}% >= 100%", pt.gearbox_efficiency*100.0f));
+    if (pt.gearbox_efficiency > 1) {
+        throw std::runtime_error(std::format("degenerate config: gearbox efficiency {:.2f}% > 100%", pt.gearbox_efficiency*100.0f));
     }
 
     if (pt.inverter_torque_tau <= 0) {
@@ -96,6 +101,10 @@ void verify_config(const Vehicle& veh) {
 
     if (pt.inverter_transmit_period <= 0) {
         throw std::runtime_error(std::format("degenerate config: inverter receive period {:.4f}s <= 0s", pt.inverter_transmit_period));
+    }
+
+    if (tr.tire_relaxation_length <= 0) {
+        throw std::runtime_error(std::format("degenerate config: tire relaxation length {:.4f}m <= 0m", tr.tire_relaxation_length));
     }
 
     if (tr.tire_falloff_tail > 1) {
@@ -122,12 +131,24 @@ void verify_config(const Vehicle& veh) {
         throw std::runtime_error(std::format("degenerate config: controller period {:.4f}s <= 0s", sn.controller_period));
     }
 
+    if (sn.encoder_ppr <= 0) {
+        throw std::runtime_error(std::format("degenerate config: encoder ppr {} <= 0", sn.encoder_ppr));
+    }
+
     if (sn.encoder_tooth_error_stddev > 0.1) {
         throw std::runtime_error(std::format("degenerate config: encoder tooth pitch error {:.2f}% > 10%", sn.encoder_tooth_error_stddev*100.0f));
     }
+
+    if (ct.resolver_compensator_tau <= 0) {
+        throw std::runtime_error(std::format("degenerate config: resolver compensator tau <= 0", ct.resolver_compensator_tau));
+    }
+
+    if (ct.resolver_compensator_tauf <= 0) {
+        throw std::runtime_error(std::format("degenerate config: resolver compensator tau-f <= 0", ct.resolver_compensator_tauf));
+    }
 }
 
-Vehicle load_vehicle(std::string_view path)
+Vehicle load_vehicle(const std::string& path)
 {
     toml::table root;
     try {
@@ -136,7 +157,7 @@ Vehicle load_vehicle(std::string_view path)
         throw std::runtime_error(std::format("vehicle config: failed to parse '{}': {}", path, e.description()));
     }
 
-    Vehicle v;  // starts from compiled-in defaults
+    Vehicle v{};  // starts from compiled-in defaults
 
     // Field names match the TOML keys exactly, so stringize them.
 #define LOAD(section, group, field) read(root, section, #field, v.group.field)
@@ -224,6 +245,7 @@ Vehicle load_vehicle(std::string_view path)
     LOAD("controller", controller, ff_settle_tau);
     LOAD("controller", controller, ff_nominal_mu);
     LOAD("controller", controller, resolver_compensator_tau);
+    LOAD("controller", controller, resolver_compensator_tauf);
 
     recompute_derived(v);
     verify_config(v);
