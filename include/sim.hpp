@@ -13,39 +13,41 @@
 // there is no significant noise/delay on the voltage reading used to calculate power limits
 
 struct ReplayOptions {
-    bool drive_from_torque;
-    bool enable_launch_control;
-    bool corrected_current_limiter;
-    bool enable_resolver_compensator;
+    bool drive_from_torque = false;
+    bool enable_launch_control = false;
+    bool corrected_current_limiter = false;
+    bool enable_resolver_compensator = false;
+    double step_time = 0.0001;
+    double stop_time = 7;
 };
 
 struct InputEntry {
-    float throttle_pct;
-    float iq_current;
-    float mu_scale;
+    float throttle_pct = 0;
+    float iq_current = 0;
+    float mu_scale = 1;
 };
 
 struct ReplayInput {
-    ReplayOptions options;
-    std::vector<InputEntry> entries;
+    ReplayOptions options{};
+    std::vector<InputEntry> entries{};
 };
 
 struct OutputEntry {
-    float t;
-    float a_body;
-    float v_body;
-    float x_body;
-    float T_motor;
-    float tire_kappa;
-    float Fz_axle;
-    float Fx_axle;
-    float RPM_actual;
-    float RPM_lagged;
-    float P_electrical;
+    float t = 0;
+    float a_body = 0;
+    float v_body = 0;
+    float x_body = 0;
+    float T_motor = 0;
+    float tire_kappa = 0;
+    float Fz_axle = 0;
+    float Fx_axle = 0;
+    float RPM_actual = 0;
+    float RPM_lagged = 0;
+    float P_electrical = 0;
 };
 
 struct ReplayOutput {
-    std::vector<OutputEntry> entries;
+    std::vector<OutputEntry> entries{};
     bool dnf = false;
     float peak_kappa = 0;
     float t_75m = std::numeric_limits<float>::infinity();

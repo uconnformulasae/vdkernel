@@ -86,7 +86,7 @@ MotorResolver::MotorResolver(const Vehicle& veh) {
     auto& pt = veh.powertrain;
 
     a = std::exp(-pt.inverter_transmit_period/ct.resolver_compensator_tau);
-    af = std::exp(-pt.inverter_transmit_period/0.005);
+    af = std::exp(-pt.inverter_transmit_period/ct.resolver_compensator_tauf);
     k  = (1.0 - af) / (1.0 - a);
 }
 

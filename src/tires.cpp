@@ -82,7 +82,7 @@ Pacejka compute_pacejka(const Vehicle& veh) {
 
         auto B_new = B_guess - fb / dfb;
 
-        if (std::abs(B_guess - B_new) <= 1e-6*B_guess) {
+        if (std::abs(B_guess - B_new) <= 1e-5*B_guess) {
             found_B = true;
             B_guess = B_new;
             break;
@@ -91,8 +91,11 @@ Pacejka compute_pacejka(const Vehicle& veh) {
         B_guess = B_new;
     }
 
-    assert(found_B && "Newton-Raphson failed to converge finding Magic Formula B coefficient");
+    if (!found_B) {
+        throw std::runtime_error("Newton-Raphson failed to converge finding Magic Formula B coefficient");
 
+    }
+    
     float B = B_guess;
     float E = curvature;
 

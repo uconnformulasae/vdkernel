@@ -60,8 +60,8 @@ ReplayOutput replay_log(
     auto& sn = veh.sensors;
     auto& ct = veh.controller;
 
-    constexpr double step_period = 0.0001;
     constexpr double logger_period = 0.01;
+    const double step_period = replay_input.options.step_time;
     const int logger_step = std::max(1, static_cast<int>(std::round(logger_period/step_period)));
     const int controller_step = std::max(1, static_cast<int>(std::round(sn.controller_period/step_period)));
     const int resolver_step = std::max(1, static_cast<int>(std::round(pt.inverter_transmit_period/step_period)));
@@ -70,7 +70,7 @@ ReplayOutput replay_log(
     
     auto controller = PI(veh.controller.pi_kp, veh.controller.pi_ki);
 
-    float stop_time = 8;
+    float stop_time = replay_input.options.stop_time;
     int steps = std::round(stop_time/step_period);
     output_entries.reserve(static_cast<int>(stop_time/logger_period));
     auto model = PlantModel(veh, step_period);

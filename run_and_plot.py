@@ -12,7 +12,7 @@ parser.add_argument("output", help="The simulated launch")
 parser.add_argument("--drive-from-torque", help="Use Iq*Kt to drive the sim", action="store_true")
 parser.add_argument("--enable-launch-control", help="Enable closed-loop launch control", action="store_true")
 parser.add_argument("--corrected-current-limiter", help="Use the corrected BMS current limiting code", action="store_true")
-parser.add_argument("--enable-resolver-compensator", help="Use phase lead compensator for resolver RPM", action="store_true")
+parser.add_argument("--disable-resolver-compensator", help="Disable the phase lead compensator for resolver RPM", action="store_true")
 
 args = parser.parse_args()
 
@@ -35,8 +35,8 @@ if args.enable_launch_control:
 if args.corrected_current_limiter:
     command_args.append("--corrected-current-limiter")
 
-if args.enable_resolver_compensator:
-    command_args.append("--enable-resolver-compensator")
+if args.disable_resolver_compensator:
+    command_args.append("--disable-resolver-compensator")
 
 result = subprocess.run(command_args, capture_output=True, text=True)
 if result.returncode != 0:

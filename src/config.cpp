@@ -1,5 +1,6 @@
 #include "config.hpp"
 #include "tomlpp/toml.hpp"
+#include <cmath>
 #include <numbers>
 
 namespace {
@@ -59,7 +60,7 @@ void verify_config(const Vehicle& veh) {
     auto& sn = veh.sensors;
     auto& ct = veh.controller;
 
-    if (ss.total_mass <= 0) {
+    if (ss.total_mass <= 0 || std::isnan(ss.total_mass)) {
         throw std::runtime_error(std::format("degenerate config: total mass {:.2f}kg <= 0kg", ss.total_mass));
     }
 
@@ -73,6 +74,14 @@ void verify_config(const Vehicle& veh) {
 
     if (ss.weight_transfer_tau <= 0) {
         throw std::runtime_error(std::format("degenerate config: lagged weight transfer tau {:.4f}s <= 0s", ss.weight_transfer_tau));
+    }
+
+    if (pt.wheel_radius <= 0 || std::isnan(pt.wheel_radius)) {
+        throw std::runtime_error(std::format("degenerate config: wheel radius {:.4f}m <= 0m", pt.wheel_radius));
+    }
+
+    if (pt.gear_ratio <= 0 || std::isnan(pt.gear_ratio)) {
+        throw std::runtime_error(std::format("degenerate config: wheel gear ratio {:.4f} <= 0", pt.gear_ratio));
     }
 
     if (pt.shaft_torque_scale > 1) {
@@ -187,7 +196,6 @@ Vehicle load_vehicle(const std::string& path)
     LOAD("powertrain", powertrain, gearbox_efficiency);
     LOAD("powertrain", powertrain, motor_torque_limit);
     LOAD("powertrain", powertrain, motor_speed_limit);
-    LOAD("powertrain", powertrain, motor_overspeed_limit);
     LOAD("powertrain", powertrain, inverter_torque_tau);
     LOAD("powertrain", powertrain, inverter_request_deadtime);
     LOAD("powertrain", powertrain, torque_rate_limit);
@@ -200,7 +208,6 @@ Vehicle load_vehicle(const std::string& path)
     LOAD("powertrain", powertrain, voltage_utilization);
     LOAD("powertrain", powertrain, initial_battery_voltage);
     LOAD("powertrain", powertrain, series_resistance);
-    LOAD("powertrain", powertrain, nominal_soc);
     LOAD("powertrain", powertrain, power_limit);
     LOAD("powertrain", powertrain, driveline_freq_locked);
     LOAD("powertrain", powertrain, driveline_zeta_locked);
@@ -225,13 +232,7 @@ Vehicle load_vehicle(const std::string& path)
     LOAD("sensors", sensors, encoder_ppr);
     LOAD("sensors", sensors, encoder_tooth_error_stddev);
     LOAD("sensors", sensors, encoder_seed);
-    LOAD("sensors", sensors, resolver_rpm_resolution);
     LOAD("sensors", sensors, resolver_filter_tau);
-    LOAD("sensors", sensors, accel_bias_mean);
-    LOAD("sensors", sensors, accel_bias_stddev);
-    LOAD("sensors", sensors, accel_reading_stddev);
-    LOAD("sensors", sensors, accel_overread_mean);
-    LOAD("sensors", sensors, accel_overread_stddev);
     LOAD("sensors", sensors, controller_period);
 
     // [controller]

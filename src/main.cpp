@@ -11,8 +11,8 @@
 int main(int argc, char *argv[]) {
     constexpr double STEP_SIZE = 0.0001;
 
-    argparse::ArgumentParser program("vd-kernel");
-
+    argparse::ArgumentParser program("vd-kernel");    
+    
     program.add_argument("config")
         .required()
         .help("specify the config file.");
@@ -40,6 +40,16 @@ int main(int argc, char *argv[]) {
     program.add_argument("--disable-resolver-compensator")
         .default_value(false)
         .implicit_value(true);
+
+    program.add_argument("--step-time")
+        .scan<'g', double>()
+        .default_value(0.001)
+        .help("simulator step time");
+
+    program.add_argument("--stop-time")
+        .scan<'g', double>()
+        .default_value(7.0)
+        .help("simulator stop time");
     
     try {
         program.parse_args(argc, argv);
@@ -53,16 +63,11 @@ int main(int argc, char *argv[]) {
     auto config_file = program.get<std::string>("config");
     auto input_file = program.get<std::string>("input");
     auto output_file = program.get<std::string>("output");
-    auto drive_from_torque = program.get<bool>("--drive-from-torque");
-    auto enable_launch_control = program.get<bool>("--enable-launch-control");
-    auto corrected_current_limiter = program.get<bool>("--corrected-current-limiter");
-    auto enable_resolver_compensator = !program.get<bool>("--disable-resolver-compensator");
 
     auto vehicle = load_vehicle(config_file);
 
     rapidcsv::Document doc(input_file);
 
-    
     const size_t throttle_pct_idx = doc.GetColumnIdx("Throttle_Pos (%)");
     const size_t iq_current_idx = doc.GetColumnIdx("Iq_Feedback (A)");
     const size_t log_row_count = doc.GetRowCount();
@@ -77,10 +82,12 @@ int main(int argc, char *argv[]) {
     }
 
     auto options = ReplayOptions {
-        .drive_from_torque = drive_from_torque,
-        .enable_launch_control = enable_launch_control,
-        .corrected_current_limiter = corrected_current_limiter,
-        .enable_resolver_compensator = enable_resolver_compensator
+        .drive_from_torque = program.get<bool>("--drive-from-torque"),
+        .enable_launch_control = program.get<bool>("--enable-launch-control"),
+        .corrected_current_limiter = program.get<bool>("--corrected-current-limiter"),
+        .enable_resolver_compensator = !program.get<bool>("--disable-resolver-compensator"),
+        .step_time = program.get<double>("--step-time"),
+        .stop_time = program.get<double>("--stop-time"),
     };
 
     auto input = ReplayInput{
