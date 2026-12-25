@@ -54,7 +54,7 @@ t_passed_75m_plus_staging = df_sim.loc[df_sim['x_body'] > 75.3, 't'].iloc[0]
 
 print("75m time:", t_passed_75m_plus_staging - t_passed_staging)
 
-fig, axs = plt.subplots(2, 2)
+fig, axs = plt.subplots(4, 2)
 
 axs[0, 0].plot(df_log["Time (s)"], df_log["RPM (rpm)"], label="Log RPM")
 axs[0, 0].plot(df_sim["t"], df_sim["RPM_log"], label="Sim RPM")
@@ -78,5 +78,25 @@ axs[1, 1].axhline(y=80, color='red', linestyle='--', linewidth=1.5, label='80kW 
 axs[1, 1].set_xlabel("Time (s)")
 axs[1, 1].set_ylabel("Power (kW)")
 axs[1, 1].legend()
+
+axs[2, 0].plot(df_sim["t"], df_sim["T_driver"], label="Sim Driver Torque")
+axs[2, 0].set_xlabel("Time (s)")
+axs[2, 0].set_ylabel("Torque (Nm)")
+axs[2, 0].legend()
+
+axs[2, 1].plot(df_sim["t"], df_sim["T_controller"], label="Sim Controller Torque")
+axs[2, 1].set_xlabel("Time (s)")
+axs[2, 1].set_ylabel("Torque (Nm)")
+axs[2, 1].legend()
+
+axs[3, 0].plot(df_sim["t"], df_sim["T_ff"], label="Sim Feedforward Torque")
+axs[3, 0].set_xlabel("Time (s)")
+axs[3, 0].set_ylabel("Torque (Nm)")
+axs[3, 0].legend()
+
+axs[3, 1].plot(df_sim["t"], df_sim["T_pi"], label="Sim PI Trim")
+axs[3, 1].set_xlabel("Time (s)")
+axs[3, 1].set_ylabel("Torque (Nm)")
+axs[3, 1].legend()
 
 plt.show()

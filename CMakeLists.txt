@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # Project metadata
 project(vd-kernel
     VERSION 1.0.0
-    DESCRIPTION "UConnFSAE's Vehicle Dynamics Kernel"
+    DESCRIPTION "Vehicle Dynamics Kernel for UConn Formula SAE"
     LANGUAGES CXX
 )
 

@@ -12,5 +12,5 @@ class PI {
     bool initialized = false;
 public:
     PI(float kp, float ki);
-    float calculate(float measurement, float setpoint, float t);
+    float calculate(float measurement, float setpoint, float limit, float t);
 };

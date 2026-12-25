@@ -100,19 +100,23 @@ int main(int argc, char *argv[]) {
 
     std::ofstream output(output_file);
 
-    output << "t,a_body,v_body,x_body,Fx_axle,Fz_Axle,kappa,RPM_true,RPM_log,T_motor,P_electrical\n";
+    output << "t,a_body,v_body,x_body,T_driver,T_ff,T_pi,T_controller,T_motor,Fx_axle,Fz_Axle,kappa,RPM_true,RPM_log,P_electrical\n";
 
     for (const auto& output_entry : replay_output.entries) {
         output << output_entry.t << ",";
         output << output_entry.a_body << ",";
         output << output_entry.v_body << ",";
         output << output_entry.x_body << ",";
+        output << output_entry.T_driver << ",";
+        output << output_entry.T_ff << ",";
+        output << output_entry.T_pi << ",";
+        output << output_entry.T_controller << ",";
+        output << output_entry.T_motor << ",";
         output << output_entry.Fx_axle << ",";
         output << output_entry.Fz_axle << ",";
         output << output_entry.tire_kappa << ",";
         output << output_entry.RPM_actual << ",";
         output << output_entry.RPM_lagged << ",";
-        output << output_entry.T_motor << ",";
         output << output_entry.P_electrical << "\n";
     }
     

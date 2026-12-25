@@ -27,7 +27,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     // Fz = F0 + k*a, F0 gives everything except instant weight transfer, k*a gives instant weight transfer
     // Fx = D*Fz*(p - q*Fz), tire model including load sensitivity and split tires
     // m*a = Fx + m*a_coast, m*a_coast is all of the forces on the body except thrust
-    // then solve for `a`
+    // solve simultaneously for Fz, Fx, a
 
     const float v_body = x.vehicle_body.v_body;
     const float Fz_down = aero_effects.Fz_down(veh, v_body);

@@ -96,8 +96,10 @@ ReplayOutput replay_log(
     PlantModel::State x{};
     PlantModel::Derivative dx{};
 
+    float torque_pi = std::numeric_limits<float>::infinity();
+    float torque_ff = std::numeric_limits<float>::infinity();
     float torque_controller = std::numeric_limits<float>::infinity();
-    
+
     float omega_motor_est = 0;
     float omega_front_est = 0;
 
@@ -112,7 +114,7 @@ ReplayOutput replay_log(
     float peak_kappa = 0;
 
     for(int step = 0; step < steps; step++) {
-        float t = step * step_period;
+        const float t = step * step_period;
         const size_t row_index = std::floor(step/logger_step);
 
         if (t_passed_staging == 0 && x.vehicle_body.x_body > 0.3) {
@@ -123,7 +125,7 @@ ReplayOutput replay_log(
             t_passed_end = t;
         }
 
-        float step_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
+        const float step_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
 
         if (step_kappa > peak_kappa) {
             peak_kappa = step_kappa;
@@ -133,30 +135,34 @@ ReplayOutput replay_log(
             break;
         }
 
-        float mu_scale = replay_input.entries.at(row_index).mu_scale;
+        const float mu_scale = replay_input.entries.at(row_index).mu_scale;
 
         if (step % logger_step == 0) { // downsample to logger frequency
-            float a_body = dx.vehicle_body.v_body;
-            float v_body = x.vehicle_body.v_body;
-            float x_body = x.vehicle_body.x_body;
-            float tire_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
-            float RPM_actual = x.rear_axle.omega_motor * 60/(2*std::numbers::pi);
-            float RPM_lagged = model.inverter_processing.resolver_speed(x.inverter_processing, step)*60/(2*std::numbers::pi);
-            float T_motor = x.inverter_processing.actuation_torque.output;
+            const float a_body = dx.vehicle_body.v_body;
+            const float v_body = x.vehicle_body.v_body;
+            const float x_body = x.vehicle_body.x_body;
+            const float tire_kappa = model.tire_relaxation.kappa(veh, x.tire_relaxation);
+            const float RPM_actual = x.rear_axle.omega_motor * 60/(2*std::numbers::pi);
+            const float RPM_lagged = model.inverter_processing.resolver_speed(x.inverter_processing, step)*60/(2*std::numbers::pi);
+            const float T_motor = x.inverter_processing.actuation_torque.output;
 
-            float Fz_down = model.aero_effects.Fz_down(veh, v_body);
-            float Fx_drag = model.aero_effects.Fx_drag(veh, v_body);
-            float Fz_axle = model.weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-            float mu_eff = model.tire_model.mu_at(veh, tire_kappa, mu_scale);
-            float Fx_axle = model.tire_model.Fx_axle(veh, mu_eff, Fz_axle);
+            const float Fz_down = model.aero_effects.Fz_down(veh, v_body);
+            const float Fx_drag = model.aero_effects.Fx_drag(veh, v_body);
+            const float Fz_axle = model.weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
+            const float mu_eff = model.tire_model.mu_at(veh, tire_kappa, mu_scale);
+            const float Fx_axle = model.tire_model.Fx_axle(veh, mu_eff, Fz_axle);
 
-            float P_electrical = T_motor * x.rear_axle.omega_motor / pt.nominal_power_ratio;;
+            const float P_electrical = T_motor * x.rear_axle.omega_motor / pt.nominal_power_ratio;;
             
             output_entries.push_back(OutputEntry{
                 .t = t,
                 .a_body = a_body,
                 .v_body = v_body,
                 .x_body = x_body,
+                .T_driver = torque_request,
+                .T_ff = torque_ff,
+                .T_pi = torque_pi,
+                .T_controller = torque_controller,
                 .T_motor = T_motor,
                 .tire_kappa = tire_kappa,
                 .Fz_axle = Fz_axle,
@@ -168,7 +174,7 @@ ReplayOutput replay_log(
         }
 
         
-        float omega_resolver = model.inverter_processing.resolver_speed(x.inverter_processing, step);
+        const float omega_resolver = model.inverter_processing.resolver_speed(x.inverter_processing, step);
         if (step % resolver_step == 0) {
             omega_motor_est = model.sensor_processing.motor_resolver.omega_motor_est(veh, omega_resolver, replay_input.options.enable_resolver_compensator);
         }
@@ -177,20 +183,20 @@ ReplayOutput replay_log(
 
         if(step % controller_step == 0) {
             if (replay_input.options.drive_from_torque) {
-                float iq = replay_input.entries.at(row_index).iq_current;
+                const float iq = replay_input.entries.at(row_index).iq_current;
                 torque_inverter = iq * veh.powertrain.motor_kt;
             } else {
-                float tps = replay_input.entries.at(row_index).throttle_pct / 100.0f;
-                float pack_voltage = model.torque_limits.pack_voltage(veh, x.inverter_processing.actuation_torque.output, x.rear_axle.omega_motor);
+                const float tps = replay_input.entries.at(row_index).throttle_pct / 100.0f;
+                const float pack_voltage = model.torque_limits.pack_voltage(veh, x.inverter_processing.actuation_torque.output, x.rear_axle.omega_motor);
                 
                 torque_request = model.torque_limits.calculate_torque(veh, tps, omega_resolver, pack_voltage, replay_input.options.corrected_current_limiter); 
                 
-                float omega_rear = x.rear_axle.omega_rear;
-                float v_front = x.vehicle_body.v_body;
+                const float omega_rear = x.rear_axle.omega_rear;
+                const float v_front = x.vehicle_body.v_body;
 
                 if (replay_input.options.enable_launch_control) {
-                    float v_rear_est = omega_motor_est / pt.gear_ratio * pt.wheel_radius;
-                    float v_front_est = omega_front_est * pt.wheel_radius;
+                    const float v_rear_est = omega_motor_est / pt.gear_ratio * pt.wheel_radius;
+                    const float v_front_est = omega_front_est * pt.wheel_radius;
 
                     if (!enabled_feedback && v_front_est > ct.pi_enable_speed) {
                         enabled_feedback = true;
@@ -198,17 +204,23 @@ ReplayOutput replay_log(
                     }
 
                     if (enabled_feedback) {
-                        float feedback_fade = std::clamp(ct.pi_fade_slope * (t - t_enable_feedback), 0.0f, 1.0f);
+                        const float feedback_fade = std::clamp(ct.pi_fade_slope * (t - t_enable_feedback), 0.0f, 1.0f);
+                        
+                        const float ff_term = compute_feedforward(veh, t);
+                        
+                        // calculate the feedback headroom as max torque req minus feedforward
+                        const float cl_limit = std::max(torque_request - ff_term, 0.0f);
 
                         // NOTE: min slip speed is technically a hack
                         // should probably be replaced with a more principled solution?
-                        torque_controller = 
-                            compute_feedforward(veh, t) + 
-                            feedback_fade * controller.calculate(
-                                v_rear_est - v_front_est, 
-                                std::max(v_front_est * ct.pi_kappa_target, ct.pi_minimum_slip_speed), 
-                                t
+                        torque_ff = compute_feedforward(veh, t);
+                        torque_pi = feedback_fade * controller.calculate(
+                            v_rear_est - v_front_est, 
+                            std::max(v_front_est * ct.pi_kappa_target, ct.pi_minimum_slip_speed), 
+                            cl_limit,
+                            t
                         );
+                        torque_controller = torque_ff + torque_pi; 
                     } else {
                         torque_controller = compute_feedforward(veh, t);
                     }

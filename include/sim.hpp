@@ -37,6 +37,10 @@ struct OutputEntry {
     float a_body = 0;
     float v_body = 0;
     float x_body = 0;
+    float T_driver = 0;
+    float T_ff = 0;
+    float T_pi = 0;
+    float T_controller = 0;
     float T_motor = 0;
     float tire_kappa = 0;
     float Fz_axle = 0;
