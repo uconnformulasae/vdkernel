@@ -1,6 +1,8 @@
 #include "sim.hpp"
 #include "plant.hpp"
 #include "pid.hpp"
+#include <format>
+#include <initializer_list>
 #include <numbers>
 
 // f(t, x) takes a state struct and returns its derivative struct
@@ -55,12 +57,28 @@ ReplayOutput replay_log(
 ) {
     recompute_derived(veh);
     verify_config(veh);
-
+    
     auto& pt = veh.powertrain;
     auto& sn = veh.sensors;
     auto& ct = veh.controller;
 
     constexpr double logger_period = 0.01;
+    const double h = replay_input.options.step_time;
+
+    std::initializer_list<float> periods = {
+        logger_period,
+        pt.inverter_transmit_period,
+        pt.inverter_receive_period,
+        sn.controller_period
+    };
+
+    for(auto period : periods) {
+        const double n = std::round(period / h);
+        if (!(h > 0) || n < 1 || std::abs(n*h - period) > 1e-9) {
+            throw std::runtime_error(std::format("{:.2f}ms must be divisible by step time", period*1000.0f));
+        }
+    }
+    
     const double step_period = replay_input.options.step_time;
     const int logger_step = std::max(1, static_cast<int>(std::round(logger_period/step_period)));
     const int controller_step = std::max(1, static_cast<int>(std::round(sn.controller_period/step_period)));
@@ -129,7 +147,8 @@ ReplayOutput replay_log(
             float Fz_down = model.aero_effects.Fz_down(veh, v_body);
             float Fx_drag = model.aero_effects.Fx_drag(veh, v_body);
             float Fz_axle = model.weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-            float Fx_axle = model.tire_model.Fx_axle(veh, Fz_axle, tire_kappa, mu_scale);
+            float mu_eff = model.tire_model.mu_at(veh, tire_kappa, mu_scale);
+            float Fx_axle = model.tire_model.Fx_axle(veh, mu_eff, Fz_axle);
 
             float P_electrical = T_motor * x.rear_axle.omega_motor / pt.nominal_power_ratio;;
             

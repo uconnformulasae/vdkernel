@@ -16,8 +16,9 @@ TireRelaxation::Derivative TireRelaxation::derivatives(const Vehicle& veh, float
     };
 }
 
-float TireModel::Fx_axle(const Vehicle& veh, float Fz_axle, float kappa, float mu_scale) const {
+float TireModel::mu_at(const Vehicle& veh, float kappa, float mu_scale) const {
     auto& tr = veh.tires;
+
     float C = pacejka.C;
     float B = pacejka.B;
     float E = pacejka.E;
@@ -32,7 +33,12 @@ float TireModel::Fx_axle(const Vehicle& veh, float Fz_axle, float kappa, float m
             )
         )
     );
-    
+
+    return mu_scale * shape;
+}
+
+float TireModel::Fx_axle(const Vehicle& veh, float mu_eff, float Fz_axle) const {
+    auto& tr = veh.tires;
     // split to two tires then sum
     float Fz_tire = std::max(Fz_axle, 0.0f) / 2.0f;
 
@@ -41,7 +47,7 @@ float TireModel::Fx_axle(const Vehicle& veh, float Fz_axle, float kappa, float m
     float mu_load = std::max(tr.tire_mu_peak * (1.0f - tr.tire_load_sens * dFz), 0.0f);
 
 
-    return Fz_tire * 2 * mu_load * mu_scale * shape;
+    return Fz_tire * 2 * mu_load * mu_eff;
 }
 
 Pacejka compute_pacejka(const Vehicle& veh) {

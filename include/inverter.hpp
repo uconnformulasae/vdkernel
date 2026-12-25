@@ -41,9 +41,6 @@ struct InverterProcessing {
 
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float resolver_speed(const State& x, int step);
-
-    // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-    float resolver_angle(const State& x, int step);
-
+    
     Derivative derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const;
 };

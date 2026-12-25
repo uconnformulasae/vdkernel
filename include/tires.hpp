@@ -20,7 +20,8 @@ struct TireRelaxation {
 struct TireModel {
     Pacejka pacejka;
 
-    float Fx_axle(const Vehicle& veh, float Fz_axle, float kappa, float mu_scale) const;
+    float mu_at(const Vehicle& veh, float kappa, float mu_scale) const;
+    float Fx_axle(const Vehicle& veh, float mu_eff, float Fz_axle) const;
 };
 
 

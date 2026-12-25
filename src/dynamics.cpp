@@ -84,15 +84,23 @@ RearAxle::Derivative RearAxle::derivatives(const Vehicle& veh, float T_motor, fl
     };
 }
 
+float VehicleBody::m_eff(const Vehicle& veh) const {
+    auto& ss = veh.suspension;
+    auto& pt = veh.powertrain;
+
+    // effective mass including the two undriven front wheels
+    // since it takes energy to spin them rotationally
+    return ss.total_mass + (2 * pt.wheel_inertia)/(pt.wheel_radius*pt.wheel_radius);
+}
+
 float VehicleBody::a_body(const Vehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const {
     auto ss = veh.suspension;
     auto pt = veh.powertrain;
 
     // differentiable tanh smoothsign
     float F_roll=ss.rolling_resistance*(ss.total_mass*ss.gravity_acceleration+Fz_down)*std::tanh(v_body/0.1f);
-    
-    // count force needed to spin up driven wheels as well as move them translationally
-    return (Fx_axle - F_roll - Fx_drag)/(ss.total_mass + (2 * pt.wheel_inertia)/(pt.wheel_radius*pt.wheel_radius));
+
+    return (Fx_axle - F_roll - Fx_drag)/m_eff(veh);
 }
 
 VehicleBody::Derivative VehicleBody::derivatives(float a_body, const State& x) const {

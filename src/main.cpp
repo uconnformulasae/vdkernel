@@ -9,8 +9,6 @@
 
 
 int main(int argc, char *argv[]) {
-    constexpr double STEP_SIZE = 0.0001;
-
     argparse::ArgumentParser program("vd-kernel");    
     
     program.add_argument("config")
@@ -43,7 +41,7 @@ int main(int argc, char *argv[]) {
 
     program.add_argument("--step-time")
         .scan<'g', double>()
-        .default_value(0.001)
+        .default_value(0.0001)
         .help("simulator step time");
 
     program.add_argument("--stop-time")

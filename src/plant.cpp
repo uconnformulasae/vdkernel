@@ -8,6 +8,7 @@ PlantModel::PlantModel(const Vehicle& veh, double step_size) : tire_model(comput
 
 PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque, float mu_scale) const {
     auto& pt = veh.powertrain;
+    auto& tr = veh.tires;
 
     float T_motor = 0;
     
@@ -21,37 +22,50 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     float T_drag  = pt.driveline_drag * std::tanh(omega_motor / 5.0f);
     float T_shaft = pt.shaft_torque_scale * T_motor - T_drag;
     
-    float v_body = x.vehicle_body.v_body;
-    float Fz_down = aero_effects.Fz_down(veh, v_body);
-    float Fx_drag = aero_effects.Fx_drag(veh, v_body);
-    float kappa = tire_relaxation.kappa(veh, x.tire_relaxation);
+    // Solve the algebraic loop on a_body directly
+    // a_body -> Fz -> Fx -> a_body
+    // Fz = F0 + k*a, F0 gives everything except instant weight transfer, k*a gives instant weight transfer
+    // Fx = D*Fz*(p - q*Fz), tire model including load sensitivity and split tires
+    // m*a = Fx + m*a_coast, m*a_coast is all of the forces on the body except thrust
+    // then solve for `a`
 
-    // 
-    auto g = [&](float a_guess) {
-        float Fz_axle = weight_transfer.Fz_rear_weight(veh, a_guess, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-        float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa, mu_scale);
-        return vehicle_body.a_body(veh, v_body, Fx_axle, Fz_down, Fx_drag);
-    };
+    const float v_body = x.vehicle_body.v_body;
+    const float Fz_down = aero_effects.Fz_down(veh, v_body);
+    const float Fx_drag = aero_effects.Fx_drag(veh, v_body);
+    const float kappa = tire_relaxation.kappa(veh, x.tire_relaxation);
+    const float mu_eff = tire_model.mu_at(veh, kappa, mu_scale);
+    
+    const double m = vehicle_body.m_eff(veh);
+    const double F0 = weight_transfer.Fz_rear_weight(veh, 0.0f, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
+    const double k = weight_transfer.Fz_transferred_instant(veh, 1.0f); // N per m/s^2
+    const double D = tr.tire_mu_peak * mu_eff;
+    const double p = 1.0 + tr.tire_load_sens;
+    const double q = tr.tire_load_sens / (2.0 * tr.tire_nominal_Fz);
+    const double a_coast = vehicle_body.a_body(veh, v_body, 0.0f, Fz_down, Fx_drag); // all forces except tire force
 
-    // fixed-point finder secant method
-    // initial guess: loop gain is small
-    double a_body = g(0.0f);
-    for (int i = 0; i < 8; i++) {
-        double error  = g(a_body) - a_body;
+    // quadratic
+    // A*a^2 + B*a - C = 0
+    const double A = D*q*k*k;
+    const double B = m - D*k*(p - 2.0*q*F0);
+    const double C = D*F0*(p - q*F0) + m*a_coast;
+    const double disc = B*B + 4.0*A*C;
 
-        // finite-difference step
-        const double h = 1e-4f;
-        double delta_error = (g(a_body + h) - g(a_body)) / h - 1.0f;
-        double step = error / delta_error;
-        a_body -= step;
-        if (std::abs(step) < 1e-4f) break;
+    if (B <= 0.0 || disc < 0.0) {
+        throw std::runtime_error("no valid solution for body acceleration");
     }
 
-    // algebraic loop with a_body
-    float Fz_axle = weight_transfer.Fz_rear_weight(veh, a_body, x.weight_transfer) + Fz_down * veh.aero.downforce_distribution_rear;
-    float Fx_axle = tire_model.Fx_axle(veh, Fz_axle, kappa, mu_scale);
+    // written this way so A = 0 (no load sensitivity or no slip) doesn't divide by zero
+    // same as quadratic formula
+    float a_body = 2.0*C / (B + std::sqrt(disc));
 
-    float omega_rear = x.rear_axle.omega_rear;
+    const float Fz_axle = F0 + k*a_body;
+    if (Fz_axle <= 0.0f) {
+        // the rear axle is unloaded so the tires don't make any force
+        a_body = a_coast;
+    }
+
+    const float Fx_axle = tire_model.Fx_axle(veh, mu_eff, Fz_axle);
+    const float omega_rear = x.rear_axle.omega_rear;
 
     return {
         .inverter_processing = inverter_processing.derivatives(veh, torque_inverter, omega_motor, x.inverter_processing),

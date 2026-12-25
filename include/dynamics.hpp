@@ -57,6 +57,7 @@ struct VehicleBody {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
+    float m_eff(const Vehicle& veh) const;
     float a_body(const Vehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const;
 
     Derivative derivatives(float a_body, const State& x) const;
