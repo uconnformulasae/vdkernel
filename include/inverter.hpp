@@ -4,10 +4,10 @@
 #include "flat.hpp"
 
 struct TorqueLimits {
-    float torque_command(const Vehicle& veh, float torque_request, float omega_motor) const;
-    float calculate_torque(const Vehicle& veh, float tps_pct, float omega_motor, float pack_voltage, bool corrected_current_limiter) const;
-    float pack_voltage(const Vehicle& veh, float motor_torque, float omega_motor) const;
-    float voltage_limited_torque(const Vehicle& veh, float motor_torque, float omega_motor) const;
+    float torque_command(const ConfigVehicle& veh, float torque_request, float omega_motor) const;
+    float calculate_torque(const ConfigVehicle& veh, float tps_pct, float omega_motor, float pack_voltage, bool corrected_current_limiter) const;
+    float pack_voltage(const ConfigVehicle& veh, float motor_torque, float omega_motor) const;
+    float voltage_limited_torque(const ConfigVehicle& veh, float motor_torque, float omega_motor) const;
 };
 
 struct InverterProcessing {
@@ -34,7 +34,7 @@ struct InverterProcessing {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
-    InverterProcessing(const Vehicle& veh, double step_size);
+    InverterProcessing(const ConfigVehicle& veh, double step_size);
     
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float torque_inverter(float torque_command, float t, int step);
@@ -42,5 +42,5 @@ struct InverterProcessing {
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
     float resolver_speed(const State& x, int step);
     
-    Derivative derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const;
+    Derivative derivatives(const ConfigVehicle& veh, float torque_inverter, float omega_motor, const State& x) const;
 };

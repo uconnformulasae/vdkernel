@@ -35,6 +35,7 @@ AGENTS.md
 .cache/
 .agents/
 .venv/
+.vscode/
 data/
 build/
 outputs/

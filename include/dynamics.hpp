@@ -15,18 +15,18 @@ struct WeightTransfer {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
-    WeightTransfer(const Vehicle& veh);
-    float Fz_total_transferred(const Vehicle& veh, float a_body) const;
-    float Fz_transferred_elastic(const Vehicle& veh, float a_body) const;
-    float Fz_transferred_instant(const Vehicle& veh, float a_body) const;
-    float Fz_rear_weight(const Vehicle& veh, float a_body, const State& x) const;
-    Derivative derivatives(const Vehicle& veh, float a_body, const State& x) const;
+    WeightTransfer(const ConfigVehicle& veh);
+    float Fz_total_transferred(const ConfigVehicle& veh, float a_body) const;
+    float Fz_transferred_elastic(const ConfigVehicle& veh, float a_body) const;
+    float Fz_transferred_instant(const ConfigVehicle& veh, float a_body) const;
+    float Fz_rear_weight(const ConfigVehicle& veh, float a_body, const State& x) const;
+    Derivative derivatives(const ConfigVehicle& veh, float a_body, const State& x) const;
 };
 
 
 struct AeroEffects {
-    float Fx_drag(const Vehicle& veh, float v_body) const;
-    float Fz_down(const Vehicle& veh, float v_body) const;
+    float Fx_drag(const ConfigVehicle& veh, float v_body) const;
+    float Fz_down(const ConfigVehicle& veh, float v_body) const;
 };
 
 struct RearAxle {
@@ -43,7 +43,7 @@ struct RearAxle {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
-    Derivative derivatives(const Vehicle& veh, float T_motor, float Fx_axle, const State& x) const;
+    Derivative derivatives(const ConfigVehicle& veh, float T_motor, float Fx_axle, const State& x) const;
 };
 
 struct VehicleBody {
@@ -57,8 +57,8 @@ struct VehicleBody {
     using Derivative = Vars<Kind::Derivative>;
     static_assert(flat_size<State> > 0);
 
-    float m_eff(const Vehicle& veh) const;
-    float a_body(const Vehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const;
+    float m_eff(const ConfigVehicle& veh) const;
+    float a_body(const ConfigVehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const;
 
     Derivative derivatives(float a_body, const State& x) const;
 };

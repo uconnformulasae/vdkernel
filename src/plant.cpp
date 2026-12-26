@@ -2,11 +2,11 @@
 #include "sensors.hpp"
 #include <algorithm>
 
-PlantModel::PlantModel(const Vehicle& veh, double step_size) : tire_model(compute_pacejka(veh)), sensor_processing(veh), inverter_processing(veh, step_size), weight_transfer(veh) {
+PlantModel::PlantModel(const ConfigVehicle& veh, double step_size) : tire_model(compute_pacejka(veh)), sensor_processing(veh), inverter_processing(veh, step_size), weight_transfer(veh) {
 
 }
 
-PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_inverter, const State& x, bool drive_from_torque, float mu_scale) const {
+PlantModel::Derivative PlantModel::derivatives(const ConfigVehicle& veh, float torque_inverter, const State& x, bool drive_from_torque, float mu_scale) const {
     auto& pt = veh.powertrain;
     auto& tr = veh.tires;
 
@@ -76,7 +76,7 @@ PlantModel::Derivative PlantModel::derivatives(const Vehicle& veh, float torque_
     };
 }
 
-float PlantModel::torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x) {
+float PlantModel::torque_inverter(const ConfigVehicle& veh, float t, int step, float torque_request, const State& x) {
     auto& pt = veh.powertrain;
     float omega_motor = x.rear_axle.omega_motor;
     float T_motor = x.inverter_processing.actuation_torque.output;

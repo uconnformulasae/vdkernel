@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 WheelEncoder::WheelEncoder(
-    const Vehicle& veh
+    const ConfigVehicle& veh
 ) : 
     tooth_spacing(2.0 * std::numbers::pi / veh.sensors.encoder_ppr),
     edge_buffer() 
@@ -36,7 +36,7 @@ float WheelEncoder::edge_position(std::int64_t n) const {
 }
 
 // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-float WheelEncoder::omega_front_est(const Vehicle& veh, double theta_front, double t) {
+float WheelEncoder::omega_front_est(const ConfigVehicle& veh, double theta_front, double t) {
     if (!initialized) {
         t_prev = t;
         pos_prev = theta_front;
@@ -81,7 +81,7 @@ float WheelEncoder::omega_front_est(const Vehicle& veh, double theta_front, doub
     return static_cast<float>(omega_last);
 }
 
-MotorResolver::MotorResolver(const Vehicle& veh) {
+MotorResolver::MotorResolver(const ConfigVehicle& veh) {
     auto& ct = veh.controller;
     auto& pt = veh.powertrain;
 
@@ -90,7 +90,7 @@ MotorResolver::MotorResolver(const Vehicle& veh) {
     k  = (1.0 - af) / (1.0 - a);
 }
 
-float MotorResolver::omega_motor_est(const Vehicle& veh, double omega_motor_meas, bool enable_resolver_compensator) {
+float MotorResolver::omega_motor_est(const ConfigVehicle& veh, double omega_motor_meas, bool enable_resolver_compensator) {
     if (!enable_resolver_compensator) {
         return omega_motor_meas;
     }
@@ -109,6 +109,6 @@ float MotorResolver::omega_motor_est(const Vehicle& veh, double omega_motor_meas
     return omega_motor_hat;
 }
 
-SensorProcessing::SensorProcessing(const Vehicle& veh) : front_encoders(veh), motor_resolver(veh) {
+SensorProcessing::SensorProcessing(const ConfigVehicle& veh) : front_encoders(veh), motor_resolver(veh) {
 
 }

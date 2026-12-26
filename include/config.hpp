@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-struct Suspension {
+struct ConfigSuspension {
     float total_mass = 0; // kg, car and driver
     float cg_height = 0; // m, center of gravity height
     float rolling_resistance = 0; // unitless, rolling resistance coefficient
@@ -14,7 +14,7 @@ struct Suspension {
     float weight_transfer_lagged_fraction = 0; // ratio, proportion of elastic (lagged) weight transfer
 };
 
-struct Powertrain {
+struct ConfigPowertrain {
     float gear_ratio = 0; // ratio, gear ratio
     float rotor_inertia = 0; // kg*m^2, Emrax 228 medium voltage rotor inertia
     float wheel_inertia = 0; // kg*m^2, per wheel inertia estimate [moderate uncertainty?]
@@ -50,7 +50,7 @@ struct Powertrain {
     float shaft_damping = 0; // Nm*s/rad, damping at the wheel side
 };
 
-struct Tires {
+struct ConfigTires {
     float tire_mu_peak = 0; // ratio, mu at optimal slip ratio [high uncertainty]
     float tire_kappa_peak = 0; // ratio, slip ratio at which peak tractive force is generated [high uncertainty]
     float tire_falloff_tail = 0; // ratio, force at large slip divided by peak force [high uncertainty]
@@ -60,13 +60,13 @@ struct Tires {
     float tire_curvature_coefficient = 0; // unitless, curvature coefficient [high uncertainty]
 };
 
-struct Pacejka {
+struct ConfigPacejka {
     float B = 0;
     float C = 0;
     float E = 0;
 };
 
-struct Aero {
+struct ConfigAero {
     float downforce_distribution_front = 0; // ratio, The percentage of downforce distributed to the front
     float downforce_distribution_rear = 0; // ratio, The percentage of downforce distributed to the rear
     float drag_coefficient = 0; // m^2, drag coefficient equivalent to CdA
@@ -75,7 +75,7 @@ struct Aero {
     float frontal_area = 0; // m^2, the frontal area (implies drag and downforce coeff equal to CdA, -ClA)
 };
 
-struct Sensors {
+struct ConfigSensors {
     float encoder_ppr = 0; // count, number of teeth on front wheel encoders. subject to change
     float encoder_tooth_error_stddev = 0;
     float encoder_seed = 0;
@@ -83,7 +83,7 @@ struct Sensors {
     float controller_period = 0; // s, controller period matched with max inverter command rate
 };
 
-struct Controller {
+struct ConfigController {
     float pi_kp = 0;
     float pi_ki = 0;
     float pi_fade_slope = 0;
@@ -97,15 +97,15 @@ struct Controller {
     float resolver_compensator_tauf = 0;
 };
 
-struct Vehicle {
-    Suspension suspension{};
-    Powertrain powertrain{};
-    Tires tires{};
-    Aero aero{};
-    Sensors sensors{};
-    Controller controller{};
+struct ConfigVehicle {
+    ConfigSuspension suspension{};
+    ConfigPowertrain powertrain{};
+    ConfigTires tires{};
+    ConfigAero aero{};
+    ConfigSensors sensors{};
+    ConfigController controller{};
 };
 
-Vehicle load_vehicle(const std::string& path);
-void recompute_derived(Vehicle& veh);
-void verify_config(const Vehicle& veh);
+ConfigVehicle load_vehicle(const std::string& path);
+void recompute_derived(ConfigVehicle& veh);
+void verify_config(const ConfigVehicle& veh);

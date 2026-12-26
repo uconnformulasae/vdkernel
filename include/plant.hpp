@@ -18,7 +18,7 @@ struct PlantModel {
     InverterProcessing inverter_processing;
     WeightTransfer weight_transfer;
     
-    PlantModel(const Vehicle& veh, double step_size);
+    PlantModel(const ConfigVehicle& veh, double step_size);
 
     // RK4 integrates this as one flat vector, see flatten/unflatten in flat.hpp
     template <Kind K>
@@ -35,12 +35,12 @@ struct PlantModel {
     static_assert(flat_size<State> > 0);
 
     Derivative derivatives(
-        const Vehicle& veh, 
+        const ConfigVehicle& veh, 
         float torque_inverter, 
         const State& x, 
         bool drive_from_torque,
         float mu_scale
     ) const;
     
-    float torque_inverter(const Vehicle& veh, float t, int step, float torque_request, const State& x);
+    float torque_inverter(const ConfigVehicle& veh, float t, int step, float torque_request, const State& x);
 };

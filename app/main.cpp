@@ -64,20 +64,7 @@ int main(int argc, char *argv[]) {
 
     auto vehicle = load_vehicle(config_file);
 
-    rapidcsv::Document doc(input_file);
-
-    const size_t throttle_pct_idx = doc.GetColumnIdx("Throttle_Pos (%)");
-    const size_t iq_current_idx = doc.GetColumnIdx("Iq_Feedback (A)");
-    const size_t log_row_count = doc.GetRowCount();
-    std::vector<InputEntry> entries(log_row_count);
-
-    for (size_t i = 0; i < log_row_count; i++) {
-        entries[i] = InputEntry{
-            .throttle_pct = doc.GetCell<float>(throttle_pct_idx, i),
-            .iq_current = doc.GetCell<float>(iq_current_idx, i),
-            .mu_scale = 1
-        };
-    }
+    auto entries = load_log(input_file);
 
     auto options = ReplayOptions {
         .drive_from_torque = program.get<bool>("--drive-from-torque"),

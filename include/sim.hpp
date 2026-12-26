@@ -57,4 +57,5 @@ struct ReplayOutput {
     float t_75m = std::numeric_limits<float>::infinity();
 };
 
-ReplayOutput replay_log(Vehicle veh, const ReplayInput& replay_input);
+ReplayOutput replay_log(ConfigVehicle veh, const ReplayInput& replay_input);
+std::vector<InputEntry> load_log(const std::string& path);

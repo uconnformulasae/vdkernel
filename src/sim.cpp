@@ -1,9 +1,11 @@
 #include "sim.hpp"
 #include "plant.hpp"
 #include "pid.hpp"
+#include "rapidcsv/rapidcsv.hpp"
 #include <format>
 #include <initializer_list>
 #include <numbers>
+
 //#include <nanobind/nanobind.h>
 
 // f(t, x) takes a state struct and returns its derivative struct
@@ -23,7 +25,7 @@ State RK4_step(const F& f, const State& x, double t, double h) {
     return unflatten<State>(x_next);
 }
 
-float compute_feedforward(const Vehicle& veh, double t) {
+float compute_feedforward(const ConfigVehicle& veh, double t) {
     auto& ss = veh.suspension;
     auto& pt = veh.powertrain;
     auto& ct = veh.controller;
@@ -53,7 +55,7 @@ float compute_feedforward(const Vehicle& veh, double t) {
 
 // Assumes replay input vector is sampled at 100Hz
 ReplayOutput replay_log(
-    Vehicle veh, 
+    ConfigVehicle veh, 
     const ReplayInput& replay_input
 ) {
     recompute_derived(veh);
@@ -255,4 +257,23 @@ ReplayOutput replay_log(
         };
     }
 
+}
+
+std::vector<InputEntry> load_log(const std::string& path) {
+    rapidcsv::Document doc(path);
+
+    const size_t throttle_pct_idx = doc.GetColumnIdx("Throttle_Pos (%)");
+    const size_t iq_current_idx = doc.GetColumnIdx("Iq_Feedback (A)");
+    const size_t log_row_count = doc.GetRowCount();
+    std::vector<InputEntry> entries(log_row_count);
+
+    for (size_t i = 0; i < log_row_count; i++) {
+        entries[i] = InputEntry{
+            .throttle_pct = doc.GetCell<float>(throttle_pct_idx, i),
+            .iq_current = doc.GetCell<float>(iq_current_idx, i),
+            .mu_scale = 1
+        };
+    }
+
+    return entries;
 }

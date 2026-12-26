@@ -1,23 +1,23 @@
 #include "dynamics.hpp"
 
-WeightTransfer::WeightTransfer(const Vehicle& veh) : elastic_lag(veh.suspension.weight_transfer_tau) {}
+WeightTransfer::WeightTransfer(const ConfigVehicle& veh) : elastic_lag(veh.suspension.weight_transfer_tau) {}
 
-float WeightTransfer::Fz_total_transferred(const Vehicle& veh, float a_body) const {
+float WeightTransfer::Fz_total_transferred(const ConfigVehicle& veh, float a_body) const {
     auto& sp = veh.suspension;
     return (sp.total_mass*a_body*sp.cg_height)/sp.frame_wheelbase;
 }
 
-float WeightTransfer::WeightTransfer::Fz_transferred_elastic(const Vehicle& veh, float a_body) const {
+float WeightTransfer::WeightTransfer::Fz_transferred_elastic(const ConfigVehicle& veh, float a_body) const {
     auto& sp = veh.suspension;
     return Fz_total_transferred(veh, a_body) * sp.weight_transfer_lagged_fraction;
 }
 
-float WeightTransfer::Fz_transferred_instant(const Vehicle& veh, float a_body) const {
+float WeightTransfer::Fz_transferred_instant(const ConfigVehicle& veh, float a_body) const {
     auto& sp = veh.suspension;
     return Fz_total_transferred(veh, a_body) * sp.weight_transfer_instant_fraction;
 }
 
-float WeightTransfer::Fz_rear_weight(const Vehicle& veh, float a_body, const State& x) const {
+float WeightTransfer::Fz_rear_weight(const ConfigVehicle& veh, float a_body, const State& x) const {
     auto& sp = veh.suspension;
     auto g = sp.gravity_acceleration;
     auto m = sp.total_mass;
@@ -27,25 +27,25 @@ float WeightTransfer::Fz_rear_weight(const Vehicle& veh, float a_body, const Sta
     return rear_weight + instant_transfer + x.elastic_lag.output;
 }
 
-WeightTransfer::Derivative WeightTransfer::derivatives(const Vehicle& veh, float a_body, const State& x) const {
+WeightTransfer::Derivative WeightTransfer::derivatives(const ConfigVehicle& veh, float a_body, const State& x) const {
     return {
         .elastic_lag = elastic_lag.derivatives(Fz_transferred_elastic(veh, a_body), x.elastic_lag)
     };
 }
 
-float AeroEffects::Fx_drag(const Vehicle& veh, float v_body) const {
+float AeroEffects::Fx_drag(const ConfigVehicle& veh, float v_body) const {
     auto& ao = veh.aero;
     const float q_signed = 0.5*ao.air_density*v_body*std::abs(v_body);
     return q_signed*ao.drag_coefficient*ao.frontal_area;
 }
 
-float AeroEffects::Fz_down(const Vehicle& veh, float v_body) const {
+float AeroEffects::Fz_down(const ConfigVehicle& veh, float v_body) const {
     auto& ao = veh.aero;
     const float q_pos = 0.5*ao.air_density*v_body*v_body;
     return q_pos*ao.downforce_coefficient*ao.frontal_area;
 }
 
-RearAxle::Derivative RearAxle::derivatives(const Vehicle& veh, float T_motor, float Fx_axle, const State& x) const {
+RearAxle::Derivative RearAxle::derivatives(const ConfigVehicle& veh, float T_motor, float Fx_axle, const State& x) const {
     auto& pt = veh.powertrain;
 
     // Motor and rear wheel acceleration in mass-spring-mass system
@@ -84,7 +84,7 @@ RearAxle::Derivative RearAxle::derivatives(const Vehicle& veh, float T_motor, fl
     };
 }
 
-float VehicleBody::m_eff(const Vehicle& veh) const {
+float VehicleBody::m_eff(const ConfigVehicle& veh) const {
     auto& ss = veh.suspension;
     auto& pt = veh.powertrain;
 
@@ -93,7 +93,7 @@ float VehicleBody::m_eff(const Vehicle& veh) const {
     return ss.total_mass + (2 * pt.wheel_inertia)/(pt.wheel_radius*pt.wheel_radius);
 }
 
-float VehicleBody::a_body(const Vehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const {
+float VehicleBody::a_body(const ConfigVehicle& veh, float v_body, float Fx_axle, float Fz_down, float Fx_drag) const {
     auto ss = veh.suspension;
     auto pt = veh.powertrain;
 

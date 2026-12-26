@@ -35,7 +35,7 @@ void read(const toml::table& root, std::string_view section, std::string_view ke
 // Fields in config.hpp that are computed from others. Their default member
 // initializers only run at construction, so they must be recomputed after
 // the primary values are overwritten from the TOML.
-void recompute_derived(Vehicle& v)
+void recompute_derived(ConfigVehicle& v)
 {
     auto& s  = v.suspension;
     auto& pt = v.powertrain;
@@ -52,7 +52,7 @@ void recompute_derived(Vehicle& v)
     pt.shaft_damping = 2.0f * pt.driveline_zeta_locked * pt.driveline_angular_freq * pt.rotor_inertia_wheelside;
 }
 
-void verify_config(const Vehicle& veh) {
+void verify_config(const ConfigVehicle& veh) {
     auto& ss = veh.suspension;
     auto& pt = veh.powertrain;
     auto& tr = veh.tires;
@@ -157,7 +157,7 @@ void verify_config(const Vehicle& veh) {
     }
 }
 
-Vehicle load_vehicle(const std::string& path)
+ConfigVehicle load_vehicle(const std::string& path)
 {
     toml::table root;
     try {
@@ -166,7 +166,7 @@ Vehicle load_vehicle(const std::string& path)
         throw std::runtime_error(std::format("vehicle config: failed to parse '{}': {}", path, e.description()));
     }
 
-    Vehicle v{};  // starts from compiled-in defaults
+    ConfigVehicle v{};  // starts from compiled-in defaults
 
     // Field names match the TOML keys exactly, so stringize them.
 #define LOAD(section, group, field) read(root, section, #field, v.group.field)

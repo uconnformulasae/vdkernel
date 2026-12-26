@@ -19,11 +19,11 @@ struct WheelEncoder {
     std::int64_t edge_index = 1;
     std::vector<double> tooth_error; // fraction of pitch, fixed per tooth
 
-    WheelEncoder(const Vehicle& veh);
+    WheelEncoder(const ConfigVehicle& veh);
 
     float edge_position(std::int64_t n) const;
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-    float omega_front_est(const Vehicle& veh, double theta_front, double t);
+    float omega_front_est(const ConfigVehicle& veh, double theta_front, double t);
 };
 
 struct MotorResolver {
@@ -36,14 +36,14 @@ struct MotorResolver {
     float af;
     float k;
 
-    MotorResolver(const Vehicle& veh);
+    MotorResolver(const ConfigVehicle& veh);
     // NOTE: this is stateful, it must be called prior to RK4 evaluations then passed in
-    float omega_motor_est(const Vehicle& veh, double omega_resolver, bool enable_resolver_compensator);
+    float omega_motor_est(const ConfigVehicle& veh, double omega_resolver, bool enable_resolver_compensator);
 };
 
 struct SensorProcessing {
     WheelEncoder front_encoders;
     MotorResolver motor_resolver;
 
-    SensorProcessing(const Vehicle& veh);
+    SensorProcessing(const ConfigVehicle& veh);
 };

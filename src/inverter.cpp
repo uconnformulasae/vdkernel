@@ -3,7 +3,7 @@
 #include <cmath>
 #include <numbers>
 
-float TorqueLimits::torque_command(const Vehicle& veh, float torque_request, float omega_motor) const {
+float TorqueLimits::torque_command(const ConfigVehicle& veh, float torque_request, float omega_motor) const {
     auto& pt = veh.powertrain;
 
     // torque limited by q axis current limit in inverter tune
@@ -27,7 +27,7 @@ float TorqueLimits::torque_command(const Vehicle& veh, float torque_request, flo
 }
 
 float TorqueLimits::calculate_torque(
-    const Vehicle& veh,
+    const ConfigVehicle& veh,
     float tps_pct, 
     float omega_motor, 
     float pack_voltage,
@@ -48,7 +48,7 @@ float TorqueLimits::calculate_torque(
 }
 
 // pack voltage under load, solves V = V0 - R*P/V
-float TorqueLimits::pack_voltage(const Vehicle& veh, float motor_torque, float omega_motor) const {
+float TorqueLimits::pack_voltage(const ConfigVehicle& veh, float motor_torque, float omega_motor) const {
     auto& pt = veh.powertrain;
     float V0 = pt.initial_battery_voltage;
     float pack_power = motor_torque * omega_motor / pt.nominal_power_ratio;
@@ -62,7 +62,7 @@ float TorqueLimits::pack_voltage(const Vehicle& veh, float motor_torque, float o
 // largest torque the inverter can make at this speed with the d-axis current at its limit
 // iterating torque -> sag -> limit algebraically diverges above ~5000 RPM
 // NOTE: motor_torque must be the lagged torque state, not the torque being limited
-float TorqueLimits::voltage_limited_torque(const Vehicle& veh, float motor_torque, float omega_motor) const {
+float TorqueLimits::voltage_limited_torque(const ConfigVehicle& veh, float motor_torque, float omega_motor) const {
     auto& pt = veh.powertrain;
 
     float omega_elec   = pt.pole_pairs * std::abs(omega_motor);
@@ -95,7 +95,7 @@ float TorqueLimits::voltage_limited_torque(const Vehicle& veh, float motor_torqu
 }
 
 InverterProcessing::InverterProcessing(
-    const Vehicle& veh,
+    const ConfigVehicle& veh,
     double step_size
 ) :
     receive_rate(veh.powertrain.inverter_receive_period, step_size, 0),
@@ -122,7 +122,7 @@ float InverterProcessing::resolver_speed(const State& x, int step) {
     return readout_after_zoh;
 }
 
-InverterProcessing::Derivative InverterProcessing::derivatives(const Vehicle& veh, float torque_inverter, float omega_motor, const State& x) const {
+InverterProcessing::Derivative InverterProcessing::derivatives(const ConfigVehicle& veh, float torque_inverter, float omega_motor, const State& x) const {
     return {
         .actuation_torque = torque_actuation_lag.derivatives(torque_inverter, x.actuation_torque),
         .resolver_speed = resolver_speed_lag.derivatives(omega_motor, x.resolver_speed),

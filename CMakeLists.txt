@@ -15,7 +15,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Python 3.12 COMPONENTS Interpreter ${DEV_MODULE} REQUIRED)
+find_package(Python 3.14 COMPONENTS Interpreter ${DEV_MODULE} REQUIRED)
 
 if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build." FORCE)
@@ -60,4 +60,10 @@ target_link_libraries(vdexe PRIVATE vdlib)
 
 # nanobind
 
-nanobind_add_module(vdkernel NOMINSIZE src/sim.cpp)
+set_target_properties(vdlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
+nanobind_add_module(pyvdlib NOMINSIZE src/bindings.cpp)
+target_link_libraries(pyvdlib PRIVATE vdlib)
+
+if(MINGW)
+    target_link_options(vdlib PRIVATE -static-libgcc -static-libstdc++ -static)
+endif()

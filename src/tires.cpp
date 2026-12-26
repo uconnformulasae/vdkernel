@@ -1,12 +1,12 @@
 #include "tires.hpp"
 #include <numbers>
 
-float TireRelaxation::kappa(const Vehicle& veh, const State& x) const {
+float TireRelaxation::kappa(const ConfigVehicle& veh, const State& x) const {
     const float sigma = veh.tires.tire_relaxation_length;
     return x.longitudinal_deflection/sigma;
 }
 
-TireRelaxation::Derivative TireRelaxation::derivatives(const Vehicle& veh, float v_body, float omega_rear, const State& x) const {
+TireRelaxation::Derivative TireRelaxation::derivatives(const ConfigVehicle& veh, float v_body, float omega_rear, const State& x) const {
     float R = veh.powertrain.wheel_radius;
     float sigma = veh.tires.tire_relaxation_length;
     float V    = std::abs(v_body);
@@ -16,7 +16,7 @@ TireRelaxation::Derivative TireRelaxation::derivatives(const Vehicle& veh, float
     };
 }
 
-float TireModel::mu_at(const Vehicle& veh, float kappa, float mu_scale) const {
+float TireModel::mu_at(const ConfigVehicle& veh, float kappa, float mu_scale) const {
     auto& tr = veh.tires;
 
     float C = pacejka.C;
@@ -37,7 +37,7 @@ float TireModel::mu_at(const Vehicle& veh, float kappa, float mu_scale) const {
     return mu_scale * shape;
 }
 
-float TireModel::Fx_axle(const Vehicle& veh, float mu_eff, float Fz_axle) const {
+float TireModel::Fx_axle(const ConfigVehicle& veh, float mu_eff, float Fz_axle) const {
     auto& tr = veh.tires;
     // split to two tires then sum
     float Fz_tire = std::max(Fz_axle, 0.0f) / 2.0f;
@@ -50,7 +50,7 @@ float TireModel::Fx_axle(const Vehicle& veh, float mu_eff, float Fz_axle) const 
     return Fz_tire * 2 * mu_load * mu_eff;
 }
 
-Pacejka compute_pacejka(const Vehicle& veh) {
+ConfigPacejka compute_pacejka(const ConfigVehicle& veh) {
     auto& tr = veh.tires;
     
     // only allow fractional tails
@@ -105,7 +105,7 @@ Pacejka compute_pacejka(const Vehicle& veh) {
     float B = B_guess;
     float E = curvature;
 
-    return Pacejka {
+    return ConfigPacejka {
         B, C, E
     };
 }
