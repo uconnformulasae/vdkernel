@@ -31,7 +31,10 @@
 *.out
 *.app
 
+AGENTS.md
 .cache/
+.agents/
+.venv/
 data/
 build/
 outputs/
