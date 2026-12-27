@@ -31,8 +31,9 @@ NB_MODULE(pyvdlib, m) {
         Field{"enable_launch_control", &ReplayOptions::enable_launch_control},
         Field{"corrected_current_limiter", &ReplayOptions::corrected_current_limiter},
         Field{"enable_resolver_compensator", &ReplayOptions::enable_resolver_compensator},
+        Field{"stop_after_75m", &ReplayOptions::stop_after_75m},
         Field{"step_time", &ReplayOptions::step_time},
-        Field{"step_time", &ReplayOptions::stop_time}
+        Field{"stop_time", &ReplayOptions::stop_time}
     );
 
     auto input_entry = nb::class_<InputEntry>(m, "InputEntry");

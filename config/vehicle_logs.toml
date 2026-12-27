@@ -40,9 +40,9 @@ driveline_freq_locked=15 # Hz, driveline torsional mode with wheel locked [high 
 driveline_zeta_locked=0.04 # ratio, structural damping ratio with wheel locked [high uncertainty]
 
 [tires]
-tire_mu_peak= 1.32 # ratio, mu at optimal slip ratio [high uncertainty]
-tire_kappa_peak = 0.0958207 # ratio, slip ratio at which peak tractive force is generated [high uncertainty]
-tire_falloff_tail = 0.82 # ratio, force at large slip divided by peak force [high uncertainty]
+tire_mu_peak= 1.35304188 # ratio, mu at optimal slip ratio [high uncertainty]
+tire_kappa_peak = 0.12 # ratio, slip ratio at which peak tractive force is generated [high uncertainty]
+tire_falloff_tail = 0.86098537 # ratio, force at large slip divided by peak force [high uncertainty]
 tire_load_sens = 0.120995 # ratio, drop in mu per unit of normalized load [high uncertainty]
 tire_relaxation_length = 0.15 # m, relaxation length of the tires that determines lag on force output [high uncertainty]
 tire_nominal_Fz = 1000 # N, nominal normal force on tire
@@ -67,7 +67,7 @@ pi_kp=60
 pi_ki=1000
 pi_fade_slope=10
 pi_enable_speed = 0.5
-pi_kappa_target = 0.0958207
+pi_kappa_target = 0.12
 pi_minimum_slip_speed = 0.4
 ff_ramp_rate=2000
 ff_settle_tau=0.05

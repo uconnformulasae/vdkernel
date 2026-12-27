@@ -134,7 +134,7 @@ ReplayOutput replay_log(
             peak_kappa = step_kappa;
         }
         
-        if (row_index >= replay_input.entries.size() || x.vehicle_body.x_body > 80) {
+        if (row_index >= replay_input.entries.size() || (replay_input.options.stop_after_75m && x.vehicle_body.x_body > 78)) {
             break;
         }
 

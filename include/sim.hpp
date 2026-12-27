@@ -17,6 +17,7 @@ struct ReplayOptions {
     bool enable_launch_control = false;
     bool corrected_current_limiter = false;
     bool enable_resolver_compensator = false;
+    bool stop_after_75m = false;
     double step_time = 0.0001;
     double stop_time = 7;
 };
