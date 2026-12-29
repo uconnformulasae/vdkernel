@@ -20,7 +20,7 @@ print("Calling sim...")
 result=None
 
 command_args=[
-    "./build/vd-kernel.exe",
+    "./build/vdexe.exe",
     args.config,
     args.input,
     args.output,

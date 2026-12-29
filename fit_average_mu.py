@@ -22,10 +22,11 @@ entries=[pyvdlib.load_log(file) for file in files]
 options=pyvdlib.ReplayOptions(False, False, False, False, False, 0.0005, 10)
 
 def residuals(x):
-    mu_peak, falloff_tail = x
+    mu_peak, falloff_tail, curvature_coeff = x
     
     veh.tires.tire_mu_peak=mu_peak
     veh.tires.tire_falloff_tail=falloff_tail
+    veh.tires.tire_curvature_coefficient = curvature_coeff
 
     error=[]
     for (log, entry) in zip(logs, entries):
@@ -41,8 +42,8 @@ def residuals(x):
 
 result = least_squares(
     residuals,
-    x0=[1.1, 0.9],
-    bounds=([0.9, 0.8], [1.7, 0.99]),
+    x0=[1.3, 0.85, 0],
+    bounds=([0.9, 0.8, -2], [1.7, 0.99, 0.99]),
     diff_step=1e-3,
     verbose=2
 )

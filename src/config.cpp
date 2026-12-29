@@ -40,6 +40,7 @@ void recompute_derived(ConfigVehicle& v)
     auto& s  = v.suspension;
     auto& pt = v.powertrain;
     auto& a  = v.aero;
+    auto& tr = v.tires;
 
     s.weight_distribution_rear        = 1.0f - s.weight_distribution_front;
     s.weight_transfer_lagged_fraction = 1.0f - s.weight_transfer_instant_fraction;
@@ -50,6 +51,8 @@ void recompute_derived(ConfigVehicle& v)
     pt.driveline_angular_freq  = 2.0f * std::numbers::pi_v<float> * pt.driveline_freq_locked;
     pt.shaft_stiffness = pt.rotor_inertia_wheelside * pt.driveline_angular_freq * pt.driveline_angular_freq;
     pt.shaft_damping = 2.0f * pt.driveline_zeta_locked * pt.driveline_angular_freq * pt.rotor_inertia_wheelside;
+
+    
 }
 
 void verify_config(const ConfigVehicle& veh) {

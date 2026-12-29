@@ -15,14 +15,10 @@ float TorqueLimits::torque_command(const ConfigVehicle& veh, float torque_reques
     float ramp  = (1.5*w0 - rpm) / (0.5*w0);
     float speed_limited_torque = pt.motor_torque_limit * std::clamp(ramp, 0.0f, 1.0f);
     
-    // torque limited by electrical power T*omega <= 80kW
-    float power_limited_torque = pt.nominal_power_ratio * pt.power_limit/std::max(std::abs(omega_motor), 0.5f);
-
     return std::min({
         torque_request, 
         current_limited_torque,
-        speed_limited_torque,
-        power_limited_torque
+        speed_limited_torque
     });
 }
 
