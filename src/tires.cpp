@@ -25,7 +25,7 @@ float TireModel::mu_at(const ConfigVehicle& veh, float kappa, float mu_scale) co
     
     float scaled_kappa = kappa / mu_scale;
 
-    // unitless Magic Formula (no D parameter, which corresponds to peak mu)
+    // unitless Magic Formula
     float shape = std::sin(
         C * std::atan(
             B * scaled_kappa - E * (

@@ -57,7 +57,7 @@ RearAxle::Derivative RearAxle::derivatives(const ConfigVehicle& veh, float T_mot
     // reaction torque from the shafts at the wheel side
     // mass-spring-mass system with damping
     float omega_twist=omega_motor_wheelside - omega_rear_wheelside;
-    float T_shaft  = pt.shaft_stiffness*x.theta_twist + pt.shaft_damping*omega_twist;
+    float T_shaft = pt.shaft_stiffness*x.theta_twist + pt.shaft_damping*omega_twist;
 
     // NOTE: rolling resistance is accounted for in body acceleration as a single 4 wheel lumped value
     // under acceleration rotor sees:
