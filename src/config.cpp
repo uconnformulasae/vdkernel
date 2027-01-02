@@ -191,7 +191,6 @@ ConfigVehicle load_vehicle(const std::string& path)
     LOAD("powertrain", powertrain, wheel_radius);
     LOAD("powertrain", powertrain, motor_kt);
     LOAD("powertrain", powertrain, motor_ld);
-    LOAD("powertrain", powertrain, motor_lq);
     LOAD("powertrain", powertrain, motor_phase_resistance);
     LOAD("powertrain", powertrain, shaft_torque_scale);
     LOAD("powertrain", powertrain, driveline_drag);

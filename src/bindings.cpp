@@ -109,7 +109,6 @@ NB_MODULE(pyvdlib, m) {
         Field{"wheel_radius", &ConfigPowertrain::wheel_radius},
         Field{"motor_kt", &ConfigPowertrain::motor_kt},
         Field{"motor_ld", &ConfigPowertrain::motor_ld},
-        Field{"motor_lq", &ConfigPowertrain::motor_lq},
         Field{"motor_phase_resistance", &ConfigPowertrain::motor_phase_resistance},
         Field{"shaft_torque_scale", &ConfigPowertrain::shaft_torque_scale},
         Field{"driveline_drag", &ConfigPowertrain::driveline_drag},

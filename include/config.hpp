@@ -22,7 +22,6 @@ struct ConfigPowertrain {
     float wheel_radius = 0; // m, unloaded wheel radius, loaded probably slightly smaller (critical for LC)
     float motor_kt = 0; // Nm/A, Emrax 228 0.75 Nm/Arms converted to Nm/A peak then scaled down ~4// to match launch logs
     float motor_ld = 0; // H, d-axis inductance from Emrax 228 datasheet
-    float motor_lq = 0; // H, q-axis inductance from Emrax 228 datasheet
     float motor_phase_resistance = 0; // Ohms, phase resistance at 25C from Emrax 228 datasheet
     float shaft_torque_scale = 0; // unitless, empirical Kt scale factor, car mass dependent [minor uncertainty]
     float driveline_drag = 0; // zero-torque driveline drag referred to the motor shaft, car mass dependent [minor uncertainty]

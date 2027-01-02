@@ -55,39 +55,34 @@ float TorqueLimits::pack_voltage(const ConfigVehicle& veh, float motor_torque, f
     return 0.5f * (V0 + std::sqrt(std::max(disc, 0.0f)));
 }
 
-// largest torque the inverter can make at this speed with the d-axis current at its limit
-// iterating torque -> sag -> limit algebraically diverges above ~5000 RPM
-// NOTE: motor_torque must be the lagged torque state, not the torque being limited
+// voltage limited torque when using d-axis current
 float TorqueLimits::voltage_limited_torque(const ConfigVehicle& veh, float motor_torque, float omega_motor) const {
     auto& pt = veh.powertrain;
-
-    float omega_elec   = pt.pole_pairs * std::abs(omega_motor);
-    float flux_linkage = pt.motor_kt / (1.5f * pt.pole_pairs);
+    
+    float omega_elec = pt.pole_pairs * std::abs(omega_motor);
+    float omega_elec_sq = omega_elec*omega_elec;
+    float R_s = pt.motor_phase_resistance;
     float V_phase_max  = pt.voltage_utilization * pack_voltage(veh, motor_torque, omega_motor) / std::numbers::sqrt3_v<float>;
+    float V_phase_max_sq = V_phase_max*V_phase_max;
+    float L_d = pt.motor_ld;
+    float phi_m = pt.motor_kt / (1.5f * pt.pole_pairs);
+    
+    // don't ask me about these derivations
+    float Z_sq = R_s*R_s + omega_elec*omega_elec * L_d*L_d;
 
-    // steady state dq voltages with id = -id_limit:
-    //   vd = vd0 - omega_elec*Lq*iq
-    //   vq = vq0 + R*iq
-    // then solve vd^2 + vq^2 = V_phase_max^2 for the larger iq
-    float R   = pt.motor_phase_resistance;
-    float XLq = omega_elec * pt.motor_lq;
-    float vd0 = -R * pt.id_limit;
-    float vq0 = omega_elec * (flux_linkage - pt.motor_ld * pt.id_limit);
+    // d-axis current at which max q-axis current is available
+    float id_opt = std::max(-(omega_elec_sq*L_d*phi_m)/Z_sq, -pt.id_limit);
 
-    float a = R*R + XLq*XLq;
-    float b = R*vq0 - XLq*vd0;
-    float c = vd0*vd0 + vq0*vq0 - V_phase_max*V_phase_max;
+    // available q-axis current with given d-axis current
+    float arg = (Z_sq*id_opt + omega_elec_sq * L_d * phi_m);
+    float disc = Z_sq*V_phase_max_sq - arg*arg;
 
-    // back EMF alone uses all of the voltage
-    if (c >= 0) {
-        return 0;
-    }
+    // we all outta voltage
+    if (disc < 0.0f) return 0.0f;
 
-    // same as (-b + sqrt(b^2 - a*c))/a, but well behaved when a is tiny near standstill
-    float iq = -c / (b + std::sqrt(b*b - a*c));
+    float iq_max = (-omega_elec*R_s*phi_m + std::sqrt(disc))/Z_sq;
 
-    // reluctance torque is ignored so torque stays Iq*motor_kt like the logs (Ld and Lq are within 4%)
-    return iq * pt.motor_kt;
+    return std::max(iq_max, 0.0f) * pt.motor_kt;
 }
 
 InverterProcessing::InverterProcessing(

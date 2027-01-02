@@ -14,8 +14,7 @@ rotor_inertia = 0.0383 # kg*m^2, 2020 Emrax 228 medium voltage rotor inertia
 wheel_inertia = 0.15 # kg*m^2, per wheel inertia estimate [high uncertainty]
 wheel_radius = 0.2042 # m, unloaded wheel radius, loaded probably slightly smaller
 motor_kt = 0.51 # Nm/A, Emrax 228 0.75 Nm/Arms converted to Nm/A peak then scaled down to match launch logs
-motor_ld = 76e-6 # H, d-axis inductance, Emrax 228 datasheet
-motor_lq = 79e-6 # H, q-axis inductance, Emrax 228 datasheet
+motor_ld = 76e-6 # H, d-axis inductance, Emrax 228 datasheet, Ld ~= Lq for surface mount PMSM
 motor_phase_resistance = 7e-3 # Ohms, phase resistance at 25C, Emrax 228 datasheet
 shaft_torque_scale = 0.92 # unitless, empirical post-limits torque scale factor, car mass dependent (trades off against it) [minor uncertainty]
 driveline_drag = 7.4 # Nm, zero-torque driveline drag referred to the motor shaft, car mass dependent [minor uncertainty]
@@ -73,4 +72,4 @@ ff_ramp_rate=2000
 ff_settle_tau=0.05
 ff_nominal_mu=1.3
 resolver_compensator_tau=0.146
-resolver_compensator_tauf=0.005
+resolver_compensator_tauf=0.02
